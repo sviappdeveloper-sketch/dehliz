@@ -23,7 +23,7 @@ export async function loadAll(onProgress) {
       g.scene.updateMatrixWorld(true);
       for (const child of g.scene.children) A.props[child.name] = child;
     } else {
-      g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; fixMat(o.material); } });
+      g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; fixMat(o.material); } });
       A.chars[k] = g.scene;
     }
   }

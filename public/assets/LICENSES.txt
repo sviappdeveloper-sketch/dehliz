@@ -3,3 +3,6 @@ Created/distributed by Kay Lousberg (www.kaylousberg.com)
 License: Creative Commons Zero, CC0 — http://creativecommons.org/publicdomain/zero/1.0/
 Kaynak: https://github.com/KayKit-Game-Assets
 Bu dosyalar oyun için budandı ve sıkıştırıldı (tools/modelleri-hazirla.mjs).
+
+Kaya ve toprak dokuları: ambientCG (Rock031, Ground015), CC0 1.0 — https://ambientcg.com
+(GitHub kopyası: zuujis-cc0/ambientcg-materials-rock-2 ve ambientcg-materials-ground). 1024 piksele küçültüldü.

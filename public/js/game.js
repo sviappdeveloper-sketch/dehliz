@@ -31,7 +31,7 @@ export class Game {
     for (const mb of L.mobs) if (!(cfg.mode !== 'adventure' && Math.random() < 0.35)) this.spawnMob(mb.type, mb.x, mb.y);
     if (L.boss && cfg.mode === 'adventure') this.spawnBoss(L.boss);
     if (cfg.mode !== 'adventure') this.makeBots();
-    this.camYaw = -Math.PI / 2; this.camPitch = 1.08; this.camDist = 10.5;
+    this.camYaw = -Math.PI / 2; this.camPitch = 0.98; this.camDist = 10;
     this.camera.position.set(this.pl.pos.x - 6, 7, this.pl.pos.z);
     this.shake = 0; this.bossAwake = false; Audio.boss(false);
   }
@@ -41,7 +41,8 @@ export class Game {
     const h = HMAP[this.cfg.hero];
     const rig = new Rig(h.id); this.scene.add(rig.group);
     rig.group.add(blob(1.3));
-    const lantern = new THREE.PointLight(0xffc89a, 7, 16, 1.3); lantern.position.set(0, 3.6, 1.0); rig.group.add(lantern);
+    const lantern = new THREE.PointLight(0xffc89a, 9, 17, 1.25); this.scene.add(lantern);
+    if (this.r.shadowMap.enabled) { lantern.castShadow = true; lantern.shadow.mapSize.set(512, 512); lantern.shadow.bias = -0.004; lantern.shadow.radius = 3; lantern.shadow.camera.near = 0.3; lantern.shadow.camera.far = 14; }
     const s = this.world.entryWorld;
     this.pl = {
       rig, hero: h, pos: new THREE.Vector3(s.x, 0, s.z), rot: Math.PI / 2, vel: new THREE.Vector3(),
@@ -176,7 +177,7 @@ export class Game {
     this.updateLights();
     this.render();
   }
-  render() { this.world.flames.material.uniforms.t.value = this.time; this.r.render(this.scene, this.camera); }
+  render() { this.world.flames.material.uniforms.t.value = this.time; if (this.world.dust) { this.world.dust.material.uniforms.t.value = this.time; this.world.dust.material.uniforms.c.value.copy(this.pl.pos); } this.r.render(this.scene, this.camera); }
 
   cellOf(pos) { return [Math.floor(pos.x / CELL), Math.floor(pos.z / CELL)]; }
   extraOpen = (x, y, d) => {
@@ -238,7 +239,7 @@ export class Game {
   clampTunnel(pos) {
     // giriş tüneli: labirent dışında sadece tünel koridoru
     if (pos.x < 0) {
-      const ez = cz(this.L.entry.y); pos.z = Math.max(ez - CELL / 2 + 0.95, Math.min(ez + CELL / 2 - 0.95, pos.z));
+      const ez = cz(this.L.entry.y); pos.z = Math.max(ez - CELL / 2 + 1.55, Math.min(ez + CELL / 2 - 1.55, pos.z));
       pos.x = Math.max(-CELL * 3 + 0.9, pos.x);
     }
     const mw = this.m.w * CELL, mh = this.m.h * CELL;
@@ -639,7 +640,8 @@ export class Game {
       this.world.lights.forEach((l, k) => { const n = near[k]; if (n && n[0] < 400) { l.position.copy(tp[n[1]]); l.userData.on = 1; } else l.userData.on = 0; });
     }
     this.world.lights.forEach((l, k) => { l.intensity = l.userData.on ? 9 + Math.sin(this.time * 9 + k * 2) * 0.8 + Math.sin(this.time * 23 + k) * 0.5 : 0; });
-    this.pl.lantern.intensity = 7 + Math.sin(this.time * 5) * 0.3;
+    this.pl.lantern.intensity = 11 + Math.sin(this.time * 5) * 0.3;
+    { const pp = this.pl.pos; this.pl.lantern.position.set(pp.x + Math.sin(this.camYaw) * 1.6, 3.4, pp.z + Math.cos(this.camYaw) * 1.6); }
   }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   dispose() {

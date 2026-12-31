@@ -1,3 +1,4 @@
+import { CELL } from './data.js';
 // Dehliz — yukarıdan kroki (parşömen) ve mini harita çizimi
 import { N, E, S, W } from './maze.js';
 
@@ -78,7 +79,7 @@ export function drawMini(canvas, game) {
     if (m.wall(xx, yy, E)) { x.moveTo(px + cs, py); x.lineTo(px + cs, py + cs); } if (m.wall(xx, yy, S)) { x.moveTo(px, py + cs); x.lineTo(px + cs, py + cs); }
   }
   x.stroke();
-  for (const mc of game.merchants) { const gx = Math.floor(mc.pos.x / 4), gy = Math.floor(mc.pos.z / 4); if (game.explored[m.idx(gx, gy)]) { x.font = '11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🛒', cxp + mc.pos.x / 4 * cs, cyp + mc.pos.z / 4 * cs); } }
+  for (const mc of game.merchants) { const gx = Math.floor(mc.pos.x / CELL), gy = Math.floor(mc.pos.z / CELL); if (game.explored[m.idx(gx, gy)]) { x.font = '11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🛒', cxp + mc.pos.x / CELL * cs, cyp + mc.pos.z / CELL * cs); } }
   for (const b of game.bots) if (b.alive && !b.finished) { x.fillStyle = b.team === 'A' ? '#7fffa0' : '#ff8a7a'; x.beginPath(); x.arc(cxp + b.pos.x / 4 * cs, cyp + b.pos.z / 4 * cs, 3, 0, 7); x.fill(); }
   // oyuncu oku
   x.translate(W_ / 2, H_ / 2); x.rotate(-game.pl.rot + Math.PI); x.fillStyle = '#ffb63b'; x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(0, 2); x.lineTo(-5, 5); x.closePath(); x.fill();

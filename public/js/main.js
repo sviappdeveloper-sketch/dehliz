@@ -1,6 +1,7 @@
 // Dehliz — giriş noktası: ekranlar, menü, hazırlık, kroki, HUD, kontroller
 import * as THREE from 'three';
 import { loadAll, Rig, A, blob, prop } from './assets.js';
+import { loadCaveTextures, makeMenuField, caveMaterial, buildHeightMesh } from './cave.js';
 import { HEROES, WEAPONS, ITEMS, TIERS, levelParams, VERSION, RIVALS, CELL } from './data.js';
 import { buildLevel } from './maze.js';
 import { Game } from './game.js';
@@ -16,6 +17,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const WMAP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const HMAP = Object.fromEntries(HEROES.map(h => [h.id, h]));
 const S = Save.load();
@@ -33,18 +35,16 @@ function makeShowcase() {
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0d0805); sc.fog = new THREE.FogExp2(0x0d0805, 0.06);
   const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 80);
   const add = (n, x, z, r = 0, s = 1) => { const p = prop(n); if (p) { p.position.set(x, 0, z); p.rotation.y = r; p.scale.setScalar(s); sc.add(p); } return p; };
-  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 1; z++) add(x === 0 && z === 0 ? 'floor_tile_large' : 'floor_dirt_large_rocky', x * 4, z * 4, ((x + z) & 3) * 1.57);
-  for (let x = -2; x <= 2; x++) { const w = add(x % 2 ? 'wall_cracked' : 'wall', x * 4, -6, 0); w && w.scale.set(1, 0.9, 1); }
-  add('pillar', -4, -5, 0, 1); add('pillar', 4, -5, 0, 1); add('wall_doorway', 0, -6.05, 0);
-  add('barrel_large', -3.2, -4.4, 0.4); add('crates_stacked', 3.4, -4.3, -0.3); add('chest_gold', 2.2, -2.8, -0.6); add('rubble_half', -3.6, -4.6, 1.2, 0.6); add('coin_stack_large', 1.4, -3.4, 0);
-  const t1 = add('torch_mounted', -2, -5.45, 0); t1 && (t1.position.y = 2.2); const t2 = add('torch_mounted', 2, -5.45, 0); t2 && (t2.position.y = 2.2);
-  const l1 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l1.position.set(-2, 2.8, -5); sc.add(l1);
-  const l2 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l2.position.set(2, 2.8, -5); sc.add(l2);
+  { const mf = makeMenuField(); const mm = caveMaterial(0xffffff); buildHeightMesh(mf, [-12, -20, 12, 8], 0.3, sc, mm); }
+  add('barrel_large', -3.4, -3.6, 0.4); add('crates_stacked', 3.6, -3.2, -0.3); add('chest_gold', 2.2, -2.6, -0.6); add('coin_stack_large', 1.4, -3.4, 0);
+  const t1 = add('torch_mounted', -3.0, -4.9, 0.35); t1 && (t1.position.y = 2.2); const t2 = add('torch_mounted', 3.3, -4.6, -0.35); t2 && (t2.position.y = 2.2);
+  const l1 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l1.position.set(-2.9, 2.8, -4.4); sc.add(l1);
+  const l2 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l2.position.set(3.2, 2.8, -4.1); sc.add(l2);
   const key = new THREE.PointLight(0xffd7a0, 12, 12, 1.2); key.position.set(2.5, 3.5, 3); sc.add(key);
   const rim = new THREE.PointLight(0x6a8cff, 10, 10, 1.4); rim.position.set(-3, 2.5, -1.5); sc.add(rim);
   sc.add(new THREE.HemisphereLight(0x8a9bc8, 0x3a2414, 0.6));
   // kapıdan sızan ışık
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.set(0, 1.7, -6.1); sc.add(beam);
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.set(1.3, 1.9, -15); sc.add(beam);
   // dekor yaratıklar
   const sk = new Rig('skel_warrior'); sk.setWeapon(['2H_Axe']); sk.group.position.set(-2.6, 0, -3.6); sk.group.rotation.y = 0.6; sk.play('Idle_Combat'); sc.add(sk.group);
   const sk2 = new Rig('skel_minion'); sk2.setWeapon(['1H_Sword']); sk2.group.position.set(3.2, 0, -2.4); sk2.group.rotation.y = -0.8; sk2.play('Idle'); sc.add(sk2.group);
@@ -416,7 +416,7 @@ window.kfsPause = () => { pauseAll(); if (state === 'play' && game && !game.over
 (async () => {
   const prog = loadingScreen();
   requestAnimationFrame(frame);
-  try { await loadAll(prog); } catch (e) { screen(`<h2>Yükleme hatası</h2><div class="sub">${e.message}</div>`); console.error(e); return; }
+  try { await Promise.all([loadAll(prog), loadCaveTextures(renderer)]); } catch (e) { screen(`<h2>Yükleme hatası</h2><div class="sub">${e.message}</div>`); console.error(e); return; }
   showcase = makeShowcase();
   if (location.hash.startsWith('#test')) { const n = +(location.hash.split('=')[1] || 1); S.weapons = WEAPONS.map(w => w.id); start({ mode: 'adventure', n, loadout: ['sword', 'crossbow', 'fire'], kits: 1, foods: 1, hero: S.hero }); window.__go = () => document.querySelector('#go')?.click(); return; }
   menu();

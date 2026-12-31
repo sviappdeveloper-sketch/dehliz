@@ -24,10 +24,13 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
 ## Varlıklar ve lisanslar
 - KayKit Adventurers / Skeletons / Dungeon Remastered — Kay Lousberg, CC0 (github.com/KayKit-Game-Assets). `public/assets/LICENSES.txt`.
 - three.js MIT (`public/lib/THREE-LICENSE.txt`), Rubik yazı tipi OFL.
+- Kaya/toprak dokuları: ambientCG Rock031 ve Ground015, CC0 (`public/assets/tex/`, GitHub kopyası zuujis-cc0/ambientcg-materials-*).
 
 ## Durum (31 Ara 2026)
 - v0.1.0: Macera 100 bölüm (tohumlu), kroki + ezber sayacı, 5 kahraman, 7 silah (3 seçilir), kit/yiyecek, tokluk/güç/can, tünel tüccarı, sandık, tuzak, sahte kapı pususu, her 10 bölümde boss, rekabet (3 bota karşı) ve takım (2v2 bot) çevrimdışı.
 - 31 Ara: ElevenLabs ile 25 efekt + 3 müzik üretildi (`public/sfx/`, KAYNAK.txt). audio.js dosya varsa onu, yoksa yordamsal sesi çalar; müzik HTMLAudio ile (menu/cave+ambience/boss). ~2.550 kredi harcandı (müzik ~1.460, efekt ~90, vokal kontrolü için yazıya dökme 990).
+- 31 Ara v0.2.0 (kullanıcı: "grafikler kötü, gerçekçi olsun, duvar örülü olmasın"): tuğla/blok duvarlar kaldırıldı. `public/js/cave.js`: labirent yolları iskeletinden uzaklık alanı (sdf) → tek parça yükseklik örgüsü (20 m parçalar, 0.4 m adım; büyük haritada 0.5), triplanar kaya+toprak dokusu (onBeforeCompile), ıslaklık ve kuytu gölgesi öznitelikleri, dikit/kaya parçaları (InstancedMesh), fener ışığında toz. CELL 4→5 (duvarlar kalın), çarpışma duvar yarı kalınlığı 1.5, köşe 1.6. Fener oyuncunun arkasından gölge düşürür (PCFSoft, 512). Menü arka planı da doğal mağara salonu (makeMenuField). Sandık konusu kullanıcı isteğiyle kapandı (olduğu gibi kalsın).
+- Sırada: gerçekçi karakterler (Mixamo, kullanıcının Adobe girişi gerekiyor; giriş onun adımı). Gerçekçi yaratıklar için GitHub/CC0 modeller.
 ## Sıradaki
 1. Telefonda deneme geri bildirimi, performans ayarı.
 3. Çevrimiçi rekabet/takım (telefonlar arası): ücretsiz seçenek, kart yok (kullanıcının diğer oyunlarındaki gibi).

@@ -1,6 +1,6 @@
 // Dehliz — oyun verileri (kahramanlar, silahlar, eşyalar, yaratıklar, bölümler)
-export const VERSION = '0.1.0';
-export const CELL = 4;          // bir labirent hücresi 4x4 birim
+export const VERSION = '0.2.0';
+export const CELL = 5;          // bir labirent hücresi 5x5 birim (kalın kaya duvarlar)
 export const WALL_H = 0.8;      // duvar yüksekliği ölçeği (4 * 0.8 = 3.2)
 
 export const HEROES = [

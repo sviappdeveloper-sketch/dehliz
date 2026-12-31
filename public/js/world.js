@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { A, prop } from './assets.js';
 import { CELL, WALL_H } from './data.js';
 import { N, E, S, W } from './maze.js';
+import { makeCaveField, buildCaveMesh, scatterRocks, makeDust } from './cave.js';
 
 export const cx = (x) => x * CELL + CELL / 2;
 export const cz = (y) => y * CELL + CELL / 2;
@@ -46,36 +47,15 @@ export function buildWorld(scene, L, tier) {
   const ck = (x, y) => Math.floor(x / CHUNK) + ',' + Math.floor(y / CHUNK);
   const yAxis = new THREE.Vector3(0, 1, 0);
   const place = (name, x, y, z, rot, chunk, sc = SC) => { Q.setFromAxisAngle(yAxis, rot); V.set(x, y, z); M.compose(V, Q, sc); B.add(name, M, chunk); };
-  const floorName = tier.floor;
-  const wallVariant = () => { const v = rnd(); return v < 0.12 ? 'wall_cracked' : v < 0.18 ? 'wall_broken' : 'wall'; };
   const exitSet = new Map(L.exits.map(e => [e.x + ',' + e.y + ',' + e.d, e]));
   const isOpening = (x, y, d) => (x === L.entry.x && y === L.entry.y && d === L.entry.d) || exitSet.has(x + ',' + y + ',' + d);
-
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-    const c = ck(x, y);
-    place(rnd() < 0.15 ? 'floor_dirt_large_rocky' : floorName, cx(x), 0, cz(y), Math.floor(rnd() * 4) * Math.PI / 2, c, new THREE.Vector3(1, 1, 1));
-    // kuzey ve batı duvarları her hücrede; doğu/güney sadece kenarda
-    if (m.wall(x, y, N) && !isOpening(x, y, N)) place(wallVariant(), cx(x), 0, y * CELL, 0, c);
-    if (m.wall(x, y, W) && !isOpening(x, y, W)) place(wallVariant(), x * CELL, 0, cz(y), Math.PI / 2, c);
-    if (x === m.w - 1 && m.wall(x, y, E) && !isOpening(x, y, E)) place(wallVariant(), (x + 1) * CELL, 0, cz(y), Math.PI / 2, c);
-    if (y === m.h - 1 && m.wall(x, y, S) && !isOpening(x, y, S)) place(wallVariant(), cx(x), 0, (y + 1) * CELL, 0, c);
-  }
-  // köşe sütunları
-  for (let y = 0; y <= m.h; y++) for (let x = 0; x <= m.w; x++) {
-    const c = ck(Math.min(x, m.w - 1), Math.min(y, m.h - 1));
-    place('pillar', x * CELL, 0, y * CELL, 0, c, new THREE.Vector3(0.6, WALL_H * 1.04, 0.6));
-  }
-  // giriş tüneli (mağara ağzı): batıya doğru 3 hücrelik kayalık koridor
-  const ex = -CELL * 3, ez = cz(L.entry.y);
-  for (let i = 0; i < 3; i++) {
-    const x0 = -CELL * (i + 1) + CELL / 2;
-    place('floor_dirt_large_rocky', x0, 0, ez, 0, 'tunnel', new THREE.Vector3(1, 1, 1));
-    place(i === 1 ? 'wall_broken' : 'wall_cracked', x0, 0, ez - CELL / 2, 0, 'tunnel');
-    place('wall_cracked', x0, 0, ez + CELL / 2, Math.PI, 'tunnel');
-  }
-  place('rubble_large', -CELL * 3 - 0.6, 0, ez, Math.PI / 2, 'tunnel', new THREE.Vector3(1, 0.55, 1));
+  // doğal kaya mağara (tuğla duvar yok)
+  const field = makeCaveField(L);
+  const cave = buildCaveMesh(L, field, group, tier.tint ?? 0xffffff);
+  scatterRocks(L, field, group, cave.mat);
+  const ez = cz(L.entry.y), ex = -CELL * 3;
   // dekor
-  for (const d of L.deco) place(d.k, cx(d.x) + (rnd() - 0.5) * 1.2, 0, cz(d.y) + (rnd() - 0.5) * 1.2, rnd() * 6, ck(d.x, d.y), new THREE.Vector3(1, 1, 1));
+  for (const d of L.deco) { const dx2 = cx(d.x) + (rnd() - 0.5) * 1.2, dz2 = cz(d.y) + (rnd() - 0.5) * 1.2; place(d.k, dx2, Math.max(0, field.height(dx2, dz2) - 0.03), dz2, rnd() * 6, ck(d.x, d.y), new THREE.Vector3(1, 1, 1)); }
 
   const meshes = B.build();
 
@@ -83,8 +63,10 @@ export function buildWorld(scene, L, tier) {
   const T = new Batcher(group); const torchPos = [];
   for (const t of L.torches) {
     if (isOpening(t.x, t.y, t.d)) continue;
-    let x = cx(t.x), z = cz(t.y), rot = 0; const off = CELL / 2 - 0.55;
-    if (t.d === N) { z -= off; rot = 0; } if (t.d === S) { z += off; rot = Math.PI; } if (t.d === W) { x -= off; rot = Math.PI / 2; } if (t.d === E) { x += off; rot = -Math.PI / 2; }
+    const ox = t.d === E ? 1 : t.d === W ? -1 : 0, oz = t.d === S ? 1 : t.d === N ? -1 : 0;
+    let off = 1.5; for (let s2 = 0.9; s2 < 2.6; s2 += 0.08) { if (field.height(cx(t.x) + ox * s2, cz(t.y) + oz * s2) >= 1.7) { off = s2 - 0.1; break; } }
+    let x = cx(t.x) + ox * off, z = cz(t.y) + oz * off, rot = 0;
+    if (t.d === N) rot = 0; if (t.d === S) rot = Math.PI; if (t.d === W) rot = Math.PI / 2; if (t.d === E) rot = -Math.PI / 2;
     Q.setFromAxisAngle(yAxis, rot); V.set(x, 1.9, z); M.compose(V, Q, new THREE.Vector3(1, 1, 1)); T.add('torch_mounted', M, ck(t.x, t.y));
     const dx = t.d === E ? -0.35 : t.d === W ? 0.35 : 0, dz = t.d === S ? -0.35 : t.d === N ? 0.35 : 0;
     torchPos.push(new THREE.Vector3(x + dx, 2.45, z + dz));
@@ -109,16 +91,15 @@ export function buildWorld(scene, L, tier) {
     beam.position.set(x + out.x, 3.5, z + out.z); group.add(beam);
     gates.push({ e, gate, bars, glow, beam, pos: new THREE.Vector3(x, 0, z) });
   }
-  // giriş kemeri
-  for (const sgn of [-1, 1]) { const b = prop('banner_red'); if (b) { b.position.set(0.55, 1.9, ez + sgn * (CELL / 2 - 0.55)); b.rotation.y = Math.PI / 2; group.add(b); } }
+  const dust = makeDust(); group.add(dust);
 
   // ---- ışıklandırma ----
-  const hemi = new THREE.HemisphereLight(0x9aa8d0, 0x4a3020, 1.1); group.add(hemi);
-  const amb = new THREE.AmbientLight(0x5a4a40, 0.7); group.add(amb);
+  const hemi = new THREE.HemisphereLight(0x8a94b0, 0x3a2618, 0.95); group.add(hemi);
+  const amb = new THREE.AmbientLight(0x4a3c34, 0.45); group.add(amb);
   const lights = [];
   for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9a3a, 0, 11, 1.6); group.add(l); lights.push(l); }
 
-  return { group, meshes, torchPos, lights, flames, gates, entryWorld: new THREE.Vector3(-CELL * 2.5, 0, ez), tunnelEnd: ex };
+  return { group, meshes, torchPos, lights, flames, dust, gates, field, caveMat: cave.mat, entryWorld: new THREE.Vector3(-CELL * 2.5, 0, ez), tunnelEnd: ex };
 }
 
 function makeFlames(pos) {
@@ -139,7 +120,7 @@ function makeFlames(pos) {
 
 // Duvar çarpışması: daire (r) ile ızgara duvarları
 export function collide(m, pos, r, extraOpen) {
-  const half = 0.5; // duvar kalınlığının yarısı
+  const half = 1.5; // duvar kalınlığının yarısı (doğal kaya duvar daha kalın)
   const gx = Math.floor(pos.x / CELL), gy = Math.floor(pos.z / CELL);
   for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) {
     if (!m.inside(xx, yy)) continue;
@@ -149,7 +130,7 @@ export function collide(m, pos, r, extraOpen) {
     if (m.wall(xx, yy, S) && !(extraOpen && extraOpen(xx, yy, S))) segs.push([xx * CELL, (yy + 1) * CELL - half, (xx + 1) * CELL, (yy + 1) * CELL + half]);
     if (m.wall(xx, yy, E) && !(extraOpen && extraOpen(xx, yy, E))) segs.push([(xx + 1) * CELL - half, yy * CELL, (xx + 1) * CELL + half, (yy + 1) * CELL]);
     // köşe sütunları
-    for (const [px, pz] of [[xx * CELL, yy * CELL], [(xx + 1) * CELL, yy * CELL], [xx * CELL, (yy + 1) * CELL], [(xx + 1) * CELL, (yy + 1) * CELL]]) segs.push([px - 0.45, pz - 0.45, px + 0.45, pz + 0.45]);
+    for (const [px, pz] of [[xx * CELL, yy * CELL], [(xx + 1) * CELL, yy * CELL], [xx * CELL, (yy + 1) * CELL], [(xx + 1) * CELL, (yy + 1) * CELL]]) segs.push([px - 1.6, pz - 1.6, px + 1.6, pz + 1.6]);
     for (const [x0, z0, x1, z1] of segs) {
       const qx = Math.max(x0, Math.min(pos.x, x1)), qz = Math.max(z0, Math.min(pos.z, z1));
       const dx = pos.x - qx, dz = pos.z - qz, d2 = dx * dx + dz * dz;
