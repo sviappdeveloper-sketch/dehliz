@@ -1,0 +1,53 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "animations": false,
+  "weapon": "none",
+  "asian": 0,
+  "underwear": true,
+  "outfit": "none",
+  "hat": "none",
+  "jacket": "none",
+  "name": "skel_mage",
+  "seed": 101,
+  "gender": 1,
+  "ageYears": 72,
+  "muscle": 0.3,
+  "weight": 0.35,
+  "caucasian": 0.8,
+  "african": 0.2,
+  "hair": "short04",
+  "facialHair": "full_beard",
+  "beardColor": "#d0d0d0",
+  "eyes": "ice",
+  "top": "long_tunic",
+  "bottom": "trousers",
+  "shoes": "tall_boots",
+  "accessories": [
+   "waist_sash",
+   "amulet_bandolier"
+  ],
+  "garmentStyles": {
+   "long_tunic": {
+    "pattern": "solid",
+    "color": "#1c1424"
+   },
+   "trousers": {
+    "pattern": "solid",
+    "color": "#14101a"
+   },
+   "waist_sash": {
+    "pattern": "solid",
+    "color": "#5a2a7a"
+   }
+  },
+  "hairColor": "#cfcfcf"
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "animations": false,
+  "weapon": "none",
+  "asian": 0,
+  "underwear": true,
+  "outfit": "none",
+  "hat": "none",
+  "jacket": "none",
+  "name": "mage",
+  "seed": 41,
+  "gender": 1,
+  "ageYears": 45,
+  "muscle": 0.45,
+  "weight": 0.45,
+  "height": 0.55,
+  "caucasian": 0.5,
+  "african": 0.5,
+  "hair": "crop_taper",
+  "facialHair": "goatee",
+  "hairColor": "#2a2a2a",
+  "beardColor": "#3a3a3a",
+  "eyes": "brownlight",
+  "top": "long_tunic",
+  "bottom": "trousers",
+  "shoes": "tall_boots",
+  "accessories": [
+   "waist_sash",
+   "amulets"
+  ],
+  "garmentStyles": {
+   "long_tunic": {
+    "pattern": "solid",
+    "color": "#2b3a67",
+    "color2": "#b89b52"
+   },
+   "trousers": {
+    "pattern": "solid",
+    "color": "#1f1d24"
+   },
+   "waist_sash": {
+    "pattern": "solid",
+    "color": "#b89b52"
+   }
+  }
+ }
+}

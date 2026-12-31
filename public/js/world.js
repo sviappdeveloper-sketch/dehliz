@@ -60,18 +60,17 @@ export function buildWorld(scene, L, tier) {
   const meshes = B.build();
 
   // ---- meşaleler: model örneklenir; ışıklar oyuncuya en yakın olanlara dağıtılır ----
-  const T = new Batcher(group); const torchPos = [];
+  const torchPos = [], torchXf = [];
   for (const t of L.torches) {
     if (isOpening(t.x, t.y, t.d)) continue;
     const ox = t.d === E ? 1 : t.d === W ? -1 : 0, oz = t.d === S ? 1 : t.d === N ? -1 : 0;
     let off = 1.5; for (let s2 = 0.9; s2 < 2.6; s2 += 0.08) { if (field.height(cx(t.x) + ox * s2, cz(t.y) + oz * s2) >= 1.7) { off = s2 - 0.1; break; } }
     let x = cx(t.x) + ox * off, z = cz(t.y) + oz * off, rot = 0;
     if (t.d === N) rot = 0; if (t.d === S) rot = Math.PI; if (t.d === W) rot = Math.PI / 2; if (t.d === E) rot = -Math.PI / 2;
-    Q.setFromAxisAngle(yAxis, rot); V.set(x, 1.9, z); M.compose(V, Q, new THREE.Vector3(1, 1, 1)); T.add('torch_mounted', M, ck(t.x, t.y));
-    const dx = t.d === E ? -0.35 : t.d === W ? 0.35 : 0, dz = t.d === S ? -0.35 : t.d === N ? 0.35 : 0;
-    torchPos.push(new THREE.Vector3(x + dx, 2.45, z + dz));
+    torchXf.push({ x, y: 1.75, z, rot });
+    torchPos.push(new THREE.Vector3(x + Math.sin(rot) * 0.3, 2.3, z + Math.cos(rot) * 0.3));
   }
-  T.build();
+  group.add(makeTorches(torchXf));
   // alevler: tek bir Points nesnesi
   const flames = makeFlames(torchPos); group.add(flames);
 
@@ -102,7 +101,24 @@ export function buildWorld(scene, L, tier) {
   return { group, meshes, torchPos, lights, flames, dust, gates, field, caveMat: cave.mat, entryWorld: new THREE.Vector3(-CELL * 2.5, 0, ez), tunnelEnd: ex };
 }
 
-function makeFlames(pos) {
+// gerçekçi duvar meşalesi: demir kelepçe + duvardan dışa eğik ahşap sap (örneklenmiş)
+export function makeTorches(list) {
+  const g = new THREE.Group(); if (!list.length) return g;
+  const wood = new THREE.CylinderGeometry(0.03, 0.022, 0.58, 7); wood.translate(0, 0.29, 0); wood.rotateX(0.55);
+  const head = new THREE.CylinderGeometry(0.055, 0.04, 0.14, 8); head.translate(0, 0.6, 0); head.rotateX(0.55);
+  const clamp = new THREE.TorusGeometry(0.05, 0.012, 6, 10); clamp.rotateX(Math.PI / 2); clamp.translate(0, 0.16, 0.08);
+  const plate = new THREE.BoxGeometry(0.08, 0.22, 0.02); plate.translate(0, 0.14, 0);
+  const mW = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9 }), mH = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 1, emissive: 0x501400, emissiveIntensity: 0.8 });
+  const mI = new THREE.MeshStandardMaterial({ color: 0x2b2b2e, roughness: 0.55, metalness: 0.7 });
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  for (const [geo, mat] of [[wood, mW], [head, mH], [clamp, mI], [plate, mI]]) {
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((t, i) => { Q.setFromAxisAngle(up, t.rot); V.set(t.x, t.y, t.z); im.setMatrixAt(i, M.compose(V, Q, one)); });
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); g.add(im);
+  }
+  return g;
+}
+export function makeFlames(pos) {
   const n = pos.length * 6; const g = new THREE.BufferGeometry();
   const p = new Float32Array(n * 3), s = new Float32Array(n), ph = new Float32Array(n);
   pos.forEach((v, i) => { for (let k = 0; k < 6; k++) { const j = i * 6 + k; p[j * 3] = v.x + (Math.random() - 0.5) * 0.12; p[j * 3 + 1] = v.y; p[j * 3 + 2] = v.z + (Math.random() - 0.5) * 0.12; s[j] = Math.random(); ph[j] = Math.random() * 6.28; } });

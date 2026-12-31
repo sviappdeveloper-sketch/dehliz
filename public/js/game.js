@@ -1,17 +1,19 @@
 // Dehliz — oyun dünyası, oyuncu, yaratıklar, savaş, ganimet, yarış botları
 import * as THREE from 'three';
 import { A, Rig, makeCreature, blob, prop } from './assets.js';
-import { CELL, HEROES, WEAPONS, CREATURES, TIERS, ITEMS } from './data.js';
+import { CELL, HEROES, WEAPONS, CREATURES, TIERS, ITEMS, MERCHANT_STOCK } from './data.js';
 import { buildWorld, collide, los, cx, cz } from './world.js';
 import { N, E, S, W, DIRS } from './maze.js';
 import { Audio } from './audio.js';
 
-const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
+const WMAP_G = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const WMAP = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 const HMAP = Object.fromEntries(HEROES.map(h => [h.id, h]));
 const ang = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const lerpAng = (a, b, t) => a + ang(b - a) * t;
 
+function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 export class Game {
   constructor(renderer, L, cfg, cb) {
     this.r = renderer; this.L = L; this.cfg = cfg; this.cb = cb; this.m = L.m;
@@ -31,7 +33,7 @@ export class Game {
     for (const mb of L.mobs) if (!(cfg.mode !== 'adventure' && Math.random() < 0.35)) this.spawnMob(mb.type, mb.x, mb.y);
     if (L.boss && cfg.mode === 'adventure') this.spawnBoss(L.boss);
     if (cfg.mode !== 'adventure') this.makeBots();
-    this.camYaw = -Math.PI / 2; this.camPitch = 0.98; this.camDist = 10;
+    this.camYaw = -Math.PI / 2; this.camPitch = 0.98; this.camDist = 10; this.camMode = this.cfg.cam || 'tps'; this.camLook = -0.08; this.lookT = 0; this.turnRate = 0;
     this.camera.position.set(this.pl.pos.x - 6, 7, this.pl.pos.z);
     this.shake = 0; this.bossAwake = false; Audio.boss(false);
   }
@@ -64,7 +66,7 @@ export class Game {
   spawnObjects() {
     for (const o of this.L.objs) {
       const x = cx(o.x), z = cz(o.y);
-      if (o.kind === 'merchant') this.spawnMerchant(o, x, z);
+      if (o.kind === 'merchant') continue;
       else if (o.kind === 'trap') this.spawnTrap(o, x, z);
       else this.dropItem(o.kind, x, z, o.gold, true);
     }
@@ -200,26 +202,48 @@ export class Game {
     const moving = mag > 0.12 && p.dodgeT <= 0;
     let sprint = inp.sprint && moving && p.st > 2;
     if (sprint) p.st = Math.max(0, p.st - 16 * dt); else p.st = Math.min(p.stMax, p.st + (p.food > 20 ? 14 : 6) * dt);
+    const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
+    const fps = this.camMode === 'fps'; p.loco = 'idle';
     if (p.dodgeT > 0) {
-      p.dodgeT -= dt; tmpV.set(Math.sin(p.rot), 0, Math.cos(p.rot)).multiplyScalar(10 * dt); p.pos.add(tmpV);
+      p.dodgeT -= dt; tmpV.set(Math.sin(p.dodgeDir ?? p.rot), 0, Math.cos(p.dodgeDir ?? p.rot)).multiplyScalar(9 * dt); p.pos.add(tmpV);
     } else if (moving) {
-      const ca = Math.cos(this.camYaw), sa = Math.sin(this.camYaw);
-      // ekran: yukarı = kameranın baktığı yön
-      const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
-      const rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
+      const fwd = -mz, side = mx;
       const wx = rx * mx + fx * -mz, wz = rz * mx + fz * -mz;
-      const sp = h.speed * (sprint ? 1.5 : 1) * (p.food <= 0 ? 0.7 : 1) * (p.rig.busy() ? 0.55 : 1) * mag;
-      p.pos.x += wx / mag * sp * dt * Math.min(1, mag * 1.2); p.pos.z += wz / mag * sp * dt * Math.min(1, mag * 1.2);
-      p.rot = lerpAng(p.rot, Math.atan2(wx, wz), Math.min(1, dt * 14));
-      p.stepT -= dt * (sprint ? 1.6 : 1); if (p.stepT <= 0) { p.stepT = 0.33; Audio.play('step', 0.7); }
-    }
+      const back = fwd < -0.5 && Math.abs(side) < 0.65, strafe = Math.abs(side) > 0.72 && Math.abs(fwd) < 0.42;
+      let face, mul = 1;
+      if (fps || back || strafe) {
+        face = Math.atan2(fx, fz);
+        if (back || (fps && fwd < -0.3)) { p.loco = 'back'; mul = 0.6; } else if (strafe || (fps && Math.abs(side) > Math.abs(fwd))) { p.loco = side > 0 ? 'right' : 'left'; mul = 0.78; } else p.loco = 'fwd';
+      } else { face = Math.atan2(wx, wz); p.loco = 'fwd'; }
+      const walk = mag < 0.55 && !sprint; if (walk) mul *= 0.42;
+      p.walk = walk;
+      const sp = h.speed * (sprint ? 1.45 : 1) * (p.food <= 0 ? 0.7 : 1) * (p.rig.busy() ? 0.55 : 1) * mul;
+      const l = Math.hypot(wx, wz) || 1; p.pos.x += wx / l * sp * dt; p.pos.z += wz / l * sp * dt; p.speedNow = sp;
+      const before = p.rot; p.rot = lerpAng(p.rot, face, Math.min(1, dt * (fps ? 20 : 9)));
+      this.turnRate += (angDiff(p.rot, before) / Math.max(dt, 1e-3) - this.turnRate) * Math.min(1, dt * 8);
+      // omuz arkası kamera: ileri yürürken yavaşça karakterin arkasına döner
+      if (!fps && p.loco === 'fwd' && this.lookT <= 0) this.camYaw = lerpAng(this.camYaw, p.rot + Math.PI, Math.min(1, dt * 1.7));
+      p.stepT -= dt * (sprint ? 1.6 : walk ? 0.6 : 1); if (p.stepT <= 0) { p.stepT = 0.33; Audio.play('step', walk ? 0.4 : 0.7); }
+    } else { this.turnRate *= 0.8; if (fps) p.rot = lerpAng(p.rot, Math.atan2(fx, fz), Math.min(1, dt * 20)); }
     collide(this.m, p.pos, 0.42, this.extraOpen);
     this.clampTunnel(p.pos);
     // saldırı
     if (inp.attack && p.cd <= 0) this.attack();
-    if (inp.dodge) { inp.dodge = false; if (p.st >= 18 && p.dodgeT <= 0) { p.st -= 18; p.dodgeT = 0.32; p.iframe = 0.42; if (moving) { const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw); p.rot = Math.atan2(rx * mx + fx * -mz, rz * mx + fz * -mz); } p.rig.once('Dodge_Forward', 1.5); Audio.play('dodge'); } }
+    if (inp.dodge) { inp.dodge = false; if (p.st >= 18 && p.dodgeT <= 0) { p.st -= 18; p.dodgeT = 0.34; p.iframe = 0.45;
+      const dir = moving ? Math.atan2(rx * mx + fx * -mz, rz * mx + fz * -mz) : p.rot; p.dodgeDir = dir;
+      const rel = angDiff(dir, p.rot); const clip = Math.abs(rel) < 0.8 ? 'Dodge_Forward' : Math.abs(rel) > 2.3 ? 'Dodge_Forward' : rel > 0 ? 'Dodge_Left' : 'Dodge_Right';
+      if (clip === 'Dodge_Forward') p.rot = dir; p.rig.once(clip, clip === 'Dodge_Forward' ? 1.45 : 1.6); Audio.play('dodge'); } }
     // animasyon
-    if (!p.rig.busy()) p.rig.play(p.dodgeT > 0 ? 'Dodge_Forward' : moving ? 'Running_A' : 'Idle', 0.15, moving ? (sprint ? 1.35 : 1.05) : 1);
+    if (!p.rig.busy() && p.dodgeT <= 0) {
+      let clip = 'Idle', rate = 1; const sp = p.speedNow || 0;
+      if (moving) {
+        if (p.loco === 'back') { clip = 'Walk_Back'; rate = sp / 1.35; }
+        else if (p.loco === 'left' || p.loco === 'right') { clip = p.loco === 'left' ? 'Strafe_Left' : 'Strafe_Right'; rate = sp / (p.walk ? 1.4 : 2.6); }
+        else if (p.walk) { clip = 'Walking_A'; rate = sp / 1.45; }
+        else { clip = this.turnRate > 2.2 ? 'Run_Lean_Left' : this.turnRate < -2.2 ? 'Run_Lean_Right' : 'Running_A'; rate = sp / 4.3; }
+      } else if (this.mobs.some(mb => mb.alive && mb.state === 'chase' && mb.pos.distanceTo(p.pos) < 7)) clip = 'Idle_Combat';
+      p.rig.play(clip, 0.22, Math.max(0.6, Math.min(1.7, rate)));
+    }
     p.rig.group.position.copy(p.pos); p.rig.group.rotation.y = p.rot; p.rig.update(dt);
     // keşif
     const [gx, gy] = this.cellOf(p.pos);
@@ -229,8 +253,9 @@ export class Game {
       if (this.flowFrom !== this.m.idx(gx, gy)) { this.flowFrom = this.m.idx(gx, gy); this.flow = this.m.bfs(gx, gy); }
     }
     // tüccar yakınlığı
-    let near = null; for (const mc of this.merchants) if (mc.pos.distanceTo(p.pos) < 2.6) near = mc;
-    if (near !== this.nearMerchant) { this.nearMerchant = near; this.cb.prompt?.(near ? 'shop' : null); }
+    // eksilen malzeme: altın yetiyorsa satın almayı öner (tüccar yok)
+    this._offT = (this._offT || 0) - dt;
+    if (this._offT <= 0) { this._offT = 0.4; const o = this.pickOffer(); if ((o && o.id) !== (this.offer && this.offer.id) || (o && this.offer && o.price !== this.offer.price)) { this.offer = o; this.cb.prompt?.(o); } }
     // gerilim (müzik)
     let threat = 0; for (const mb of this.mobs) if (mb.alive && mb.state === 'chase') threat = Math.max(threat, 1 - Math.min(1, mb.pos.distanceTo(p.pos) / 14));
     if (this.boss?.alive && this.bossAwake) threat = 1;
@@ -248,13 +273,16 @@ export class Game {
 
   autoAim(range = 9) {
     const p = this.pl; let best = null, bd = range;
-    for (const mb of this.mobs) { if (!mb.alive || mb.state === 'sleep') continue; const d = mb.pos.distanceTo(p.pos); if (d < bd && los(this.m, p.pos.x, p.pos.z, mb.pos.x, mb.pos.z)) { bd = d; best = mb; } }
+    const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
+    for (const mb of this.mobs) { if (!mb.alive || mb.state === 'sleep') continue; const d = mb.pos.distanceTo(p.pos);
+      const dot = d > 0.01 ? ((mb.pos.x - p.pos.x) * fx + (mb.pos.z - p.pos.z) * fz) / d : 1; if (d > 2.2 && dot < 0.35) continue; // önündekileri hedefle
+      if (d < bd && los(this.m, p.pos.x, p.pos.z, mb.pos.x, mb.pos.z)) { bd = d; best = mb; } }
     return best;
   }
   attack() {
-    const p = this.pl, w = this.weapon, h = p.hero;
+    const p = this.pl, w = this.weapon, h = p.hero; this.fpSwing = 1;
     const tgt = this.autoAim(w.type === 'melee' ? 4 : 12);
-    if (tgt) p.rot = Math.atan2(tgt.pos.x - p.pos.x, tgt.pos.z - p.pos.z);
+    if (tgt) p.rot = Math.atan2(tgt.pos.x - p.pos.x, tgt.pos.z - p.pos.z); else p.rot = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
     const dirx = Math.sin(p.rot), dirz = Math.cos(p.rot);
     if (w.type === 'melee') {
       if (p.st < w.st * 0.5) { this.cb.toast?.('Gücün tükendi!'); p.cd = 0.4; return; }
@@ -615,6 +643,23 @@ export class Game {
     if (k === 'map') { if (p.maps <= 0) return; p.maps--; this.cb.showMap?.(5); }
     this.cb.hud?.();
   }
+  pickOffer() {
+    const p = this.pl; if (!this.supply) this.supply = Object.fromEntries(MERCHANT_STOCK.map(s => [s.id, { ...s, stock: s.stock + 1 }]));
+    const has = (t) => p.weapons.some(id => WMAP_G[id]?.ammo === t);
+    const need = [];
+    if (p.kits === 0 && p.hp < p.hpMax * 0.6) need.push('kit');
+    if (p.foods === 0 && p.food < 35) need.push('food');
+    if (has('bolt') && p.bolts <= 2) need.push('bolt');
+    if (has('bomb') && p.bombs === 0) need.push('bomb');
+    for (const id of need) { const s = this.supply[id]; if (s && s.stock > 0 && p.gold >= s.price) return { id, price: s.price }; }
+    return null;
+  }
+  quickBuy(id) {
+    const p = this.pl, s = this.supply?.[id]; if (!s || s.stock <= 0 || p.gold < s.price) return false;
+    p.gold -= s.price; s.stock--;
+    const map = { kit: 'kits', food: 'foods', bolt: 'bolts', bomb: 'bombs', map: 'maps', elixir: 'elixirs', shield: 'shields' };
+    p[map[id]] += id === 'bolt' ? 12 : 1; Audio.play('buy'); this.offer = null; this._offT = 0; this.cb.prompt?.(null); this.cb.hud?.(); return true;
+  }
   buy(merchant, idx) {
     const s = merchant.stock[idx], p = this.pl; if (!s || s.stock <= 0 || p.gold < s.price) return false;
     p.gold -= s.price; s.stock--;
@@ -624,13 +669,45 @@ export class Game {
 
   // ------------------------------------------------------------- kamera & ışık
   updateCamera(dt, inp) {
-    if (inp.look) { this.camYaw -= inp.look * 0.006; inp.look = 0; }
-    const p = this.pl; const tgt = tmpV.set(p.pos.x, 1.2, p.pos.z);
-    const h = Math.sin(this.camPitch) * this.camDist, back = Math.cos(this.camPitch) * this.camDist;
-    const want = tmpV2.set(tgt.x + Math.sin(this.camYaw) * back, h, tgt.z + Math.cos(this.camYaw) * back);
-    this.camera.position.lerp(want, Math.min(1, dt * 7));
-    if (this.shake > 0) { this.camera.position.x += (Math.random() - .5) * this.shake * 0.5; this.camera.position.y += (Math.random() - .5) * this.shake * 0.5; }
-    this.camera.lookAt(tgt);
+    if (inp.look) { this.camYaw -= inp.look * 0.006; inp.look = 0; this.lookT = 1.2; }
+    if (inp.lookY) { this.camLook = Math.max(-0.75, Math.min(0.6, this.camLook - inp.lookY * 0.004)); inp.lookY = 0; this.lookT = 1.2; }
+    this.lookT -= dt;
+    const p = this.pl, cam = this.camera, fps = this.camMode === 'fps';
+    const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
+    const cl = Math.cos(this.camLook), sl = Math.sin(this.camLook);
+    if (!p.headBone) p.headBone = p.rig.root.getObjectByName('Head');
+    const head = p.headBone ? p.headBone.getWorldPosition(tmpV) : tmpV.set(p.pos.x, 1.6, p.pos.z + 0);
+    p.rig.root.visible = !fps;
+    if (fps) {
+      this._eye = this._eye || head.clone(); this._eye.lerp(head, Math.min(1, dt * 18));
+      cam.position.set(this._eye.x + fx * 0.14, this._eye.y + 0.06, this._eye.z + fz * 0.14);
+    } else {
+      // omzun hemen arkası: ~1 m geride, sağ omuz üstü; kaya duvara girerse kamera yaklaşır
+      const ax = p.pos.x + rx * 0.42, az = p.pos.z + rz * 0.42, ay = Math.max(1.45, head.y + 0.08);
+      let dist = 1.3; const f = this.world.field;
+      for (; dist > 0.25; dist -= 0.1) { const x = ax - fx * dist * cl, z = az - fz * dist * cl, y = ay - sl * dist; if (!f || (f.height(x, z) < y - 0.3 && (!f.ceil || f.ceil(x, z) > y + 0.2))) break; }
+      const want = tmpV2.set(ax - fx * dist * cl, ay - sl * dist + 0.12, az - fz * dist * cl);
+      cam.position.lerp(want, Math.min(1, dt * 12));
+    }
+    if (this.shake > 0) { cam.position.x += (Math.random() - .5) * this.shake * 0.25; cam.position.y += (Math.random() - .5) * this.shake * 0.25; }
+    tmpV3.set(cam.position.x + fx * cl * 10, cam.position.y + sl * 10, cam.position.z + fz * cl * 10); cam.lookAt(tmpV3);
+    this.updateFpWeapon(dt);
+  }
+  // birinci şahısta elde tutulan silah
+  updateFpWeapon(dt) {
+    const fps = this.camMode === 'fps', p = this.pl;
+    if (!fps) { if (this.fpw) this.fpw.visible = false; return; }
+    const wid = p.weapons[p.wi];
+    if (!this.fpw || this.fpw.userData.id !== wid) {
+      if (this.fpw) this.camera.remove(this.fpw);
+      const w = WMAP_G[wid]; this.fpw = new THREE.Group(); this.fpw.userData.id = wid;
+      const src = A.weapons[(w?.mesh || [])[0]]; if (src) { const c = src.clone(); c.rotation.set(-1.15, 0.25, 0.2); this.fpw.add(c); }
+      this.fpw.position.set(0.27, -0.3, -0.5); this.camera.add(this.fpw); if (!this.camera.parent) this.scene.add(this.camera);
+    }
+    this.fpw.visible = true;
+    const sw = this.fpSwing || 0; this.fpSwing = Math.max(0, sw - dt * 3.2);
+    const bob = (p.speedNow && p.loco !== 'idle') ? Math.sin(this.time * 10) * 0.015 : 0;
+    this.fpw.rotation.set(-Math.sin(sw * Math.PI) * 1.1, Math.sin(sw * Math.PI) * 0.6, 0); this.fpw.position.y = -0.3 + bob;
   }
   updateLights() {
     const p = this.pl.pos; const tp = this.world.torchPos;
@@ -641,7 +718,7 @@ export class Game {
     }
     this.world.lights.forEach((l, k) => { l.intensity = l.userData.on ? 9 + Math.sin(this.time * 9 + k * 2) * 0.8 + Math.sin(this.time * 23 + k) * 0.5 : 0; });
     this.pl.lantern.intensity = 11 + Math.sin(this.time * 5) * 0.3;
-    { const pp = this.pl.pos; this.pl.lantern.position.set(pp.x + Math.sin(this.camYaw) * 1.6, 3.4, pp.z + Math.cos(this.camYaw) * 1.6); }
+    { const pp = this.pl.pos, c = this.camera.position; if (this.camMode === 'fps') this.pl.lantern.position.set(c.x + Math.cos(this.camYaw) * 0.35, c.y + 0.25, c.z - Math.sin(this.camYaw) * 0.35); else this.pl.lantern.position.set(pp.x + Math.sin(this.camYaw) * 1.4, 2.7, pp.z + Math.cos(this.camYaw) * 1.4); }
   }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   dispose() {

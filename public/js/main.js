@@ -1,7 +1,8 @@
 // Dehliz — giriş noktası: ekranlar, menü, hazırlık, kroki, HUD, kontroller
 import * as THREE from 'three';
 import { loadAll, Rig, A, blob, prop } from './assets.js';
-import { loadCaveTextures, makeMenuField, caveMaterial, buildHeightMesh } from './cave.js';
+import { loadCaveTextures, makeMenuField, caveMaterial, buildHeightMesh, makeDust } from './cave.js';
+import { makeTorches, makeFlames } from './world.js';
 import { HEROES, WEAPONS, ITEMS, TIERS, levelParams, VERSION, RIVALS, CELL } from './data.js';
 import { buildLevel } from './maze.js';
 import { Game } from './game.js';
@@ -23,43 +24,49 @@ const HMAP = Object.fromEntries(HEROES.map(h => [h.id, h]));
 const S = Save.load();
 Audio.setMusic(S.music); Audio.setSfx(S.sfx);
 let game = null, state = 'loading', showcase = null, last = performance.now();
-const input = { mx: 0, mz: 0, attack: false, sprint: false, dodge: false, look: 0 };
+const input = { mx: 0, mz: 0, attack: false, sprint: false, dodge: false, look: 0, lookY: 0 };
 
-function screen(html, cls = 'dim') { ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; return ui.firstChild; }
+function screen(html, cls = 'dim') { onMain = false; ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; return ui.firstChild; }
 function toast(t, ms = 2200) { const d = document.createElement('div'); d.textContent = t; toastBox.appendChild(d); setTimeout(() => d.remove(), ms); while (toastBox.children.length > 3) toastBox.firstChild.remove(); }
 function click(el, fn) { el.addEventListener('click', (e) => { Audio.init(); Audio.play('click'); fn(e); }); }
 const coin = '<i class="coin"></i>';
 
 // ------------------------------------------------------------------ vitrin sahnesi (menü arka planı)
 function makeShowcase() {
-  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0d0805); sc.fog = new THREE.FogExp2(0x0d0805, 0.06);
-  const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 80);
-  const add = (n, x, z, r = 0, s = 1) => { const p = prop(n); if (p) { p.position.set(x, 0, z); p.rotation.y = r; p.scale.setScalar(s); sc.add(p); } return p; };
-  { const mf = makeMenuField(); const mm = caveMaterial(0xffffff); buildHeightMesh(mf, [-12, -20, 12, 8], 0.3, sc, mm); }
-  add('barrel_large', -3.4, -3.6, 0.4); add('crates_stacked', 3.6, -3.2, -0.3); add('chest_gold', 2.2, -2.6, -0.6); add('coin_stack_large', 1.4, -3.4, 0);
-  const t1 = add('torch_mounted', -3.0, -4.9, 0.35); t1 && (t1.position.y = 2.2); const t2 = add('torch_mounted', 3.3, -4.6, -0.35); t2 && (t2.position.y = 2.2);
-  const l1 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l1.position.set(-2.9, 2.8, -4.4); sc.add(l1);
-  const l2 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l2.position.set(3.2, 2.8, -4.1); sc.add(l2);
-  const key = new THREE.PointLight(0xffd7a0, 12, 12, 1.2); key.position.set(2.5, 3.5, 3); sc.add(key);
-  const rim = new THREE.PointLight(0x6a8cff, 10, 10, 1.4); rim.position.set(-3, 2.5, -1.5); sc.add(rim);
-  sc.add(new THREE.HemisphereLight(0x8a9bc8, 0x3a2414, 0.6));
-  // kapıdan sızan ışık
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.set(1.3, 1.9, -15); sc.add(beam);
-  // dekor yaratıklar
-  const sk = new Rig('skel_warrior'); sk.setWeapon(['2H_Axe']); sk.group.position.set(-2.6, 0, -3.6); sk.group.rotation.y = 0.6; sk.play('Idle_Combat'); sc.add(sk.group);
-  const sk2 = new Rig('skel_rogue'); sk2.setWeapon(['Knife']); sk2.group.position.set(3.2, 0, -2.4); sk2.group.rotation.y = -0.8; sk2.play('Idle'); sc.add(sk2.group);
-  let hero = null; const holder = new THREE.Group(); sc.add(holder); holder.add(blob(1.4));
-  const setHero = (id, wpn) => { if (hero) holder.remove(hero.group); hero = new Rig(id); const w = WMAP[wpn || S.loadout[0]]; hero.setWeapon(w.mesh, w.off || []); hero.play('Idle'); holder.add(hero.group); hero.once('Cheer', 1); };
+  // Giriş sahnesi: kahraman mağara ağzında, arkası bize dönük; uzakta gün ışığı, iki yanda meşale
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x0a0705); sc.fog = new THREE.FogExp2(0x0a0705, 0.045);
+  const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 90);
+  const mf = makeMenuField(); const mm = caveMaterial(0xffffff);
+  buildHeightMesh(mf, [-9, -34, 9, 7], 0.3, sc, mm); buildHeightMesh(mf, [-9, -34, 9, 7], 0.45, sc, mm, { ceiling: true });
+  const tl = [{ x: -1.62, y: 1.75, z: -3.2, rot: Math.PI / 2 }, { x: 1.68, y: 1.75, z: -6.4, rot: -Math.PI / 2 }];
+  sc.add(makeTorches(tl)); const fl = makeFlames(tl.map(t => new THREE.Vector3(t.x + Math.sin(t.rot) * 0.3, 2.3, t.z + Math.cos(t.rot) * 0.3))); sc.add(fl);
+  const torch = (t) => { const l = new THREE.PointLight(0xff9a3a, 9, 9, 1.5); l.position.set(t.x + Math.sin(t.rot) * 0.4, 2.4, t.z + Math.cos(t.rot) * 0.4); sc.add(l); return l; };
+  const l1 = torch(tl[0]), l2 = torch(tl[1]);
+  // mağara ağzından gelen soğuk gün ışığı
+  const day = new THREE.SpotLight(0xcfe0ff, 60, 40, 0.5, 0.6, 1.2); day.position.set(0.6, 3.2, -28); day.target.position.set(0, 0, -2); sc.add(day, day.target);
+  const gc = document.createElement('canvas'); gc.width = gc.height = 128; { const x = gc.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(240,246,255,1)'); gr.addColorStop(0.45, 'rgba(200,220,255,.75)'); gr.addColorStop(1, 'rgba(160,190,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, fog: false, depthWrite: false }));
+  glow.position.set(0.6, 1.7, -30.5); sc.add(glow);
+  const haze = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0xa8c0ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
+  haze.position.set(0.4, 1.6, -14); sc.add(haze);
+  const key = new THREE.PointLight(0xffd9b0, 5, 6, 1.6); key.position.set(0.8, 2.2, 1.2); sc.add(key);
+  sc.add(new THREE.HemisphereLight(0x6f7c9a, 0x2a1a10, 0.5));
+  const dust = makeDust(); sc.add(dust);
+  let hero = null; const holder = new THREE.Group(); sc.add(holder);
+  const setHero = (id, wpn) => { if (hero) holder.remove(hero.group); hero = new Rig(id); const w = WMAP[wpn || S.loadout[0]]; hero.setWeapon(w.mesh, w.off || []); hero.play('Idle'); holder.add(hero.group); };
   setHero(S.hero);
-  let t = 0;
+  let t = 0, face = Math.PI;
   return { sc, cam, setHero, get hero() { return hero; }, holder, update(dt, view = 'menu') {
-    t += dt; hero?.update(dt); sk.update(dt); sk2.update(dt);
+    t += dt; hero?.update(dt);
     if (hero && !hero.busy() && hero.cur?.getClip().name !== 'Idle') hero.play('Idle');
-    const off = view === 'prep' ? -2.1 : view === 'heroes' ? 0 : 1.6;
-    holder.position.x += (off - holder.position.x) * Math.min(1, dt * 4);
-    holder.rotation.y = Math.sin(t * 0.4) * 0.35 + (view === 'heroes' ? t * 0.6 : 0.2);
-    cam.position.set(Math.sin(t * 0.08) * 0.5, 1.75, 5.2); cam.lookAt(0, 1.05, 0);
-    l1.intensity = 13 + Math.sin(t * 9) * 1.5; l2.intensity = 13 + Math.sin(t * 8 + 2) * 1.5;
+    const show = view === 'prep' || view === 'heroes';
+    face += ((show ? (view === 'heroes' ? 0.35 + Math.sin(t * 0.5) * 0.5 : 0.25) : Math.PI) - face) * Math.min(1, dt * 3);
+    holder.rotation.y = face; holder.position.set(show ? 0.55 : 0, 0, -1.2); holder.visible = show || view === 'menu';
+    const k = (Math.sin(t * 0.12) + 1) / 2;
+    if (show) { cam.position.set(-0.35, 1.45, 1.35); cam.lookAt(0.55, 1.15, -1.2); }
+    else { cam.position.set(0.5 + Math.sin(t * 0.07) * 0.15, 1.55 + k * 0.08, 1.9 - k * 0.6); cam.lookAt(0.1, 1.25, -12); }
+    l1.intensity = 8 + Math.sin(t * 9) * 1.2; l2.intensity = 8 + Math.sin(t * 8 + 2) * 1.2; fl.material.uniforms.t.value = t;
+    dust.material.uniforms.t.value = t; dust.material.uniforms.c.value.set(0, 0, -1);
     renderer.render(sc, cam);
   } };
 }
@@ -75,19 +82,17 @@ function menu() {
   state = 'menu'; hud.classList.add('hidden'); view = 'menu'; Audio.music('menu');
   const s = screen(`
     <div class="topbar"><span class="pill">${coin} ${S.gold}</span><span class="pill">⭐ ${Save.totalStars()} / 300</span></div>
-    <div style="margin-right:40vw;display:flex;flex-direction:column;align-items:center">
-      <div class="title">DEHLİZ</div><div class="sub">Krokiyi ezberle, mağaraya gir, doğru çıkışı bul.</div>
-      <div class="menu-btns">
-        <button class="btn" id="bAdv" style="grid-column:1/-1;font-size:min(5.2vh,24px)">⚔️ Macera · Bölüm ${Math.min(100, S.unlocked)}</button>
-        <button class="btn sec" id="bRace">🏁 Rekabet</button>
-        <button class="btn sec" id="bTeam">🤝 Takım</button>
-        <button class="btn sec" id="bHero">🧙 Kahramanlar</button>
-        <button class="btn sec" id="bArm">🗡️ Cephanelik</button>
+    <div class="mtitle"><div class="title">DEHLİZ</div><div class="sub">Krokiyi ezberle, mağaraya gir, doğru çıkışı bul.</div></div>
+    <div class="mstrip">
+      <button class="btn mplay" id="bAdv">Macera · Bölüm ${Math.min(100, S.unlocked)}</button>
+      <div class="mrow">
+        <button class="btn sec" id="bRace">Rekabet</button><button class="btn sec" id="bTeam">Takım</button>
+        <button class="btn sec" id="bHero">Kahramanlar</button><button class="btn sec" id="bArm">Cephanelik</button><button class="btn sec" id="bSet">Ayarlar</button>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn sec small" id="bSet">⚙️ Ayarlar</button></div>
     </div>
-    <div class="ver">v${VERSION}</div><div class="credit">Karakterler: Ara 3D Gen (MakeHuman, CC0) · Dokular: ambientCG (CC0) · Eşyalar: KayKit (CC0) · Motor: three.js</div>`, '');
-  s.style.background = 'linear-gradient(90deg,rgba(8,5,3,.85),rgba(8,5,3,.35) 55%,rgba(8,5,3,0))';
+    <div class="ver">v${VERSION}</div>`, '');
+  onMain = true;
+  s.style.background = 'linear-gradient(180deg,rgba(6,4,3,.55),rgba(6,4,3,0) 30%,rgba(6,4,3,0) 55%,rgba(6,4,3,.8))';
   click($('#bAdv'), () => levelSelect());
   click($('#bRace'), () => versusSetup('race'));
   click($('#bTeam'), () => versusSetup('team'));
@@ -95,7 +100,7 @@ function menu() {
   click($('#bArm'), () => armory());
   click($('#bSet'), () => settings());
 }
-let view = 'menu';
+let view = 'menu', onMain = false;
 
 // ------------------------------------------------------------------ bölüm seçimi
 function levelSelect() {
@@ -208,15 +213,18 @@ function settings() {
   const s = screen(`<h2>Ayarlar</h2><div class="panel col">
     <div class="toggle">Müzik <button class="btn small ${S.music ? '' : 'sec'}" id="tm">${S.music ? 'Açık' : 'Kapalı'}</button></div>
     <div class="toggle">Ses efektleri <button class="btn small ${S.sfx ? '' : 'sec'}" id="ts">${S.sfx ? 'Açık' : 'Kapalı'}</button></div>
+    <div class="toggle">Kamera <button class="btn small" id="tc">${(S.cam || 'tps') === 'fps' ? 'Karakterin gözünden' : 'Omuz arkasından'}</button></div>
     <div class="sub" style="font-size:min(2.8vh,12px)">Karakterler ve animasyonlar: Ara 3D Gen (MIT; MakeHuman CC0; hareket yakalama: CMU Graphics Lab, mocap.cs.cmu.edu) · Kaya dokuları: ambientCG (CC0) · Eşyalar: KayKit Dungeon Remastered (Kay Lousberg, CC0) · Sesler: ElevenLabs · three.js (MIT) · Rubik yazı tipi (OFL)</div>
     <button class="btn sec" id="back">Tamam</button></div>`);
   click($('#tm'), () => { S.music = !S.music; Audio.setMusic(S.music); Save.save(); settings(); });
   click($('#ts'), () => { S.sfx = !S.sfx; Audio.setSfx(S.sfx); Save.save(); settings(); });
+  click($('#tc'), () => { S.cam = (S.cam || 'tps') === 'fps' ? 'tps' : 'fps'; Save.save(); settings(); });
   click($('#back'), menu);
 }
 
 // ------------------------------------------------------------------ kroki ve oyun başlangıcı
 function start(cfg) {
+  cfg.cam = S.cam || 'tps';
   const P = levelParams(cfg.n);
   const L = buildLevel(P, { seed: cfg.seed ?? P.seed });
   if (cfg.mode !== 'adventure') { L.boss = null; }
@@ -241,7 +249,7 @@ function play(L, cfg) {
   if (game) game.dispose();
   game = new Game(renderer, L, cfg, {
     hud: () => updHud(), toast: (t) => toast(t), dmg: (pos, v, cls, h) => floatText(pos, v, cls, h),
-    prompt: (k) => { hudEls.prompt.classList.toggle('hidden', !k); },
+    prompt: (o) => { hudEls.prompt.classList.toggle('hidden', !o); if (o) $('#shopBtn').innerHTML = `${ITEMS[o.id].ic} ${ITEMS[o.id].name} al · ${coin} ${o.price}`; },
     end: (r) => endScreen(r, L, cfg), boss: (b) => bossBar(b), hurt: () => { hudEls.vign.style.boxShadow = 'inset 0 0 18vh rgba(220,0,0,.55)'; setTimeout(() => hudEls.vign.style.boxShadow = '', 180); },
     showMap: (sec) => mapPeek(L, sec),
   });
@@ -257,6 +265,7 @@ function buildHud(cfg) {
     <div class="race" id="hRace"></div>
     <canvas class="minimap" id="mini" width="150" height="150"></canvas>
     <button class="btn sec small pause" id="hPause">⏸</button>
+    <button class="btn sec small camt" id="hCam">👁️</button>
     <div id="joy"><div class="joyb hidden"><div class="joyk"></div></div></div>
     <div id="look"></div>
     <div class="wslots" id="wslots"></div>
@@ -268,11 +277,12 @@ function buildHud(cfg) {
       <div class="abtn" id="aFood" style="width:21%;height:21%;right:69%;bottom:28%"><span class="ic">🍖</span><span class="cnt" id="cFood">0</span></div>
       <div class="abtn hidden" id="aMore" style="width:21%;height:21%;right:28%;bottom:70%"><span class="ic">🎒</span></div>
     </div>
-    <div class="prompt hidden" id="hPrompt"><button class="btn" id="shopBtn">🛒 Tüccarla konuş</button></div>`;
+    <div class="prompt hidden" id="hPrompt"><button class="btn" id="shopBtn"></button></div>`;
   hudEls = { hp: $('.bar.hp>i', hud), st: $('.bar.st>i', hud), fd: $('.bar.fd>i', hud), gold: $('#hGold'), time: $('#hTime'), mini: $('#mini'), prompt: $('#hPrompt'), vign: $('.vign', hud), race: $('#hRace'), boss: $('#hBoss'), wslots: $('#wslots'), kit: $('#cKit'), food: $('#cFood'), more: $('#aMore'), cd: $('#aCd') };
   bindControls();
   click($('#hPause'), pauseMenu);
-  click($('#shopBtn'), () => openShop());
+  click($('#hCam'), () => { S.cam = game.camMode = game.camMode === 'fps' ? 'tps' : 'fps'; Save.save(); toast(game.camMode === 'fps' ? 'Karakterin gözünden' : 'Omuz arkasından'); });
+  click($('#shopBtn'), () => { const o = game.offer; if (o && game.quickBuy(o.id)) toast(`${ITEMS[o.id].name} alındı`); });
   click(hudEls.more, () => bagMenu());
   updHud();
 }
@@ -311,9 +321,9 @@ function bindControls() {
   joy.addEventListener('pointermove', (e) => { if (e.pointerId !== jid) return; let dx = e.clientX - ox, dy = e.clientY - oy; const r = R(), l = Math.hypot(dx, dy); if (l > r) { dx *= r / l; dy *= r / l; } input.mx = dx / r; input.mz = dy / r; knob.style.transform = `translate(${dx * 0.75}px,${dy * 0.75}px)`; });
   const up = (e) => { if (e.pointerId !== jid) return; jid = null; input.mx = input.mz = 0; base.classList.add('hidden'); knob.style.transform = ''; };
   joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
-  const look = $('#look'); let lid = null, lx = 0;
-  look.addEventListener('pointerdown', (e) => { lid = e.pointerId; lx = e.clientX; look.setPointerCapture(e.pointerId); });
-  look.addEventListener('pointermove', (e) => { if (e.pointerId !== lid) return; input.look += (e.clientX - lx) * (900 / innerWidth); lx = e.clientX; });
+  const look = $('#look'); let lid = null, lx = 0, ly = 0;
+  look.addEventListener('pointerdown', (e) => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; look.setPointerCapture(e.pointerId); });
+  look.addEventListener('pointermove', (e) => { if (e.pointerId !== lid) return; input.look += (e.clientX - lx) * (900 / innerWidth); input.lookY += (e.clientY - ly) * (700 / innerHeight); lx = e.clientX; ly = e.clientY; });
   look.addEventListener('pointerup', () => lid = null); look.addEventListener('pointercancel', () => lid = null);
   const hold = (el, on, off) => { el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.classList.add('down'); Audio.init(); on(); el.setPointerCapture(e.pointerId); }); const u = () => { el.classList.remove('down'); off?.(); }; el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); };
   hold($('#aAtk'), () => input.attack = true, () => input.attack = false);
@@ -325,9 +335,9 @@ const keys = {};
 addEventListener('keydown', (e) => { keys[e.code] = 1; Audio.init(); if (state !== 'play' || !game) return;
   if (e.code === 'Space') input.attack = true; if (e.code === 'ShiftLeft') input.sprint = true; if (e.code === 'KeyR') input.dodge = true;
   if (e.code === 'Digit1') game.equip(0); if (e.code === 'Digit2') game.equip(1); if (e.code === 'Digit3') game.equip(2);
-  if (e.code === 'KeyF') game.useItem('kit'); if (e.code === 'KeyG') game.useItem('food'); if (e.code === 'KeyE' && game.nearMerchant) openShop(); if (e.code === 'Escape') pauseMenu(); });
+  if (e.code === 'KeyF') game.useItem('kit'); if (e.code === 'KeyG') game.useItem('food'); if (e.code === 'KeyE' && game.offer) game.quickBuy(game.offer.id); if (e.code === 'Escape') pauseMenu(); });
 addEventListener('keyup', (e) => { keys[e.code] = 0; if (e.code === 'Space') input.attack = false; if (e.code === 'ShiftLeft') input.sprint = false; });
-function keyMove() { const kx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), kz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0); if (kx || kz) { input.mx = kx; input.mz = kz; input._k = 1; } else if (input._k) { input.mx = input.mz = 0; input._k = 0; } if (keys.ArrowLeft) input.look -= 8; if (keys.ArrowRight) input.look += 8; }
+function keyMove() { const kx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), kz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0); if (kx || kz) { input.mx = kx; input.mz = kz; input._k = 1; } else if (input._k) { input.mx = input.mz = 0; input._k = 0; } if (keys.ArrowLeft) input.look -= 8; if (keys.ArrowRight) input.look += 8; if (keys.ArrowUp) input.lookY -= 6; if (keys.ArrowDown) input.lookY += 6; }
 
 function pauseMenu() {
   if (!game || game.over) return; game.paused = true;
@@ -409,7 +419,15 @@ function frame(now) {
 const cfg_team = (x) => game.cfg.mode === 'team' ? (x.team === 'A' ? ' 🟢' : ' 🔴') : '';
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); if (showcase) { showcase.cam.aspect = innerWidth / innerHeight; showcase.cam.updateProjectionMatrix(); } });
 // Android geri tuşu ve arka plan
-window.kfsBack = () => { if (state === 'play' && game && !game.over) { if (game.paused) { ui.innerHTML = ''; game.paused = false; } else pauseMenu(); return true; } if (state !== 'menu') { menu(); return true; } return false; };
+function askExit() {
+  const inPlay = state === 'play' && game && !game.over; if (inPlay) game.paused = true;
+  const d = document.createElement('div'); d.id = 'exitAsk'; d.className = 'scr dim'; d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(0,0,0,.55)';
+  d.innerHTML = `<div class="panel col" style="max-width:min(90vw,420px)"><h2 style="margin:0">Çıkmak istiyor musun?</h2>${inPlay ? '<div class="sub">Bu bölümdeki ilerlemen kaybolur.</div>' : ''}<div class="row"><button class="btn red" id="exYes">Evet, çık</button><button class="btn sec" id="exNo">Hayır</button></div></div>`;
+  document.body.appendChild(d);
+  click(d.querySelector('#exNo'), () => { d.remove(); if (inPlay) game.paused = false; });
+  click(d.querySelector('#exYes'), () => { d.remove(); if (state === 'menu') { window.DehlizApp?.exit(); return; } if (game) endGame(); menu(); });
+}
+window.kfsBack = () => { const ask = document.getElementById('exitAsk'); if (ask) { ask.remove(); if (game && state === 'play') game.paused = false; return true; } if (state === 'play' || state === 'kroki' || (state === 'menu' && onMain)) { askExit(); return true; } menu(); return true; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAll(); else resumeAll(); });
 window.kfsPause = () => { pauseAll(); if (state === 'play' && game && !game.over && !game.paused) pauseMenu(); };
 

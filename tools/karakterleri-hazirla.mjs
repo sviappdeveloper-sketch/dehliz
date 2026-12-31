@@ -15,10 +15,8 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 
 // oyundaki anahtar -> Ara hazır karakteri
-const CHARS = {
-  knight: 'The_Explorer', barbarian: 'The_Wasteland_Survivor', rogue: 'The_Adventurer', mage: 'The_Zulu_Warrior', hooded: 'The_Soldier',
-  skel_minion: 'The_Gangster', skel_warrior: 'Heavy_brute', skel_rogue: 'The_Masked_Robber', skel_mage: 'Elder',
-};
+const CHARS = Object.fromEntries(['knight', 'barbarian', 'rogue', 'mage', 'hooded', 'skel_minion', 'skel_warrior', 'skel_rogue', 'skel_mage'].map(k => [k, k]));
+// karakter dosyaları: tools/karakterler/<anahtar>.json -> npx ara3d export --params ... --out <SRC>/heroes2
 const DROP_MATS = /^(Teeth|Tongue)$/i;
 
 // Görselleri küçült (Python PIL): normal haritaları kaldır, diğerlerini sınırla
@@ -78,8 +76,11 @@ const CLIP_MAP = {
   'Throw grenade': ['Throw'], 'Pistol fire': ['1H_Ranged_Shoot', '2H_Ranged_Shoot'], 'Hit from front': ['Hit_A'], 'Hit from back': ['Hit_B'],
   'Death (fall backward)': ['Death_A'], 'Death (fall forward)': ['Death_C_Skeletons'], 'Cheer': ['Cheer', 'Spellcast_Raise'],
   'Forward roll': ['Dodge_Forward'], 'Pick up (ground)': ['PickUp'], 'Use / press': ['Use_Item', 'Interact'], 'Sword block': ['Block'],
-  'Look around': ['Look_Around'], 'Fighting stance': ['Taunt'], 'Jump': ['Jump_Full_Short'], 'Get up (face up)': ['Skeletons_Awaken_Standing'],
-  'Sit idle': ['Sit_Floor_Idle'], 'Crouch': ['Crouch'],
+  'Look around': ['Look_Around'], 'Fighting stance': ['Taunt'], 'Jump': ['Jump_Full_Short'], 'Get up (from back)': ['Skeletons_Awaken_Standing'], 'Walk backwards': ['Walk_Back'], 'Run leaning left': ['Run_Lean_Left'], 'Run leaning right': ['Run_Lean_Right'], 'Side dodge left': ['Dodge_Left'], 'Side dodge right': ['Dodge_Right'], 'Stumble and recover': ['Stumble'], 'Sit idle (chair)': ['Sit_Floor_Idle'], 'Crouch idle': ['Crouch'], 'Turn left 90°': ['Turn_Left'], 'Turn right 90°': ['Turn_Right'],
+  'Sit idle': ['Sit_Floor_Idle'], 'Crouch': ['Crouch'], 'Walk backward': ['Walk_Back'], 'Strafe left': ['Strafe_Left'], 'Strafe right': ['Strafe_Right'],
+  'Run lean left': ['Run_Lean_Left'], 'Run, leaning left': ['Run_Lean_Left'], 'Run lean right': ['Run_Lean_Right'], 'Run, leaning right': ['Run_Lean_Right'],
+  'Dodge left': ['Dodge_Left'], 'Dodge right': ['Dodge_Right'], 'Stumble': ['Stumble'], 'Running jump': ['Jump_Running'], 'Jump (running)': ['Jump_Running'],
+  'Turn left 90': ['Turn_Left'], 'Turn right 90': ['Turn_Right'], 'Front kick': ['Kick'], 'Kick (front)': ['Kick'], 'Knockdown': ['Knockdown'], 'Knocked down': ['Knockdown'],
 };
 async function processAnims(file) {
   const doc = await io.read(file); const root = doc.getRoot();
@@ -125,5 +126,5 @@ async function processWeapons() {
 
 fs.mkdirSync(path.join(OUT, 'chars'), { recursive: true });
 if (OLD) await processWeapons();
-for (const [k, n] of Object.entries(CHARS)) await processChar(k, path.join(SRC, 'heroes', n + '.glb'));
+for (const [k, n] of Object.entries(CHARS)) await processChar(k, path.join(SRC, 'heroes2', n + '.glb'));
 await processAnims(path.join(SRC, 'anims', fs.readdirSync(path.join(SRC, 'anims')).find(f => f.endsWith('.glb'))));

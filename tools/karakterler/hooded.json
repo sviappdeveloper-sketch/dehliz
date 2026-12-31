@@ -1,0 +1,63 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "animations": false,
+  "weapon": "none",
+  "asian": 0,
+  "underwear": true,
+  "outfit": "none",
+  "hat": "none",
+  "jacket": "none",
+  "name": "hooded",
+  "seed": 59,
+  "gender": 1,
+  "ageYears": 28,
+  "muscle": 0.6,
+  "weight": 0.4,
+  "height": 0.5,
+  "caucasian": 0.9,
+  "african": 0.1,
+  "hair": "ponytail01",
+  "hairTint": "#3b2a1e",
+  "facialHair": "stubble",
+  "beardColor": "#3b2a1e",
+  "eyes": "grey",
+  "top": "long_tunic",
+  "bottom": "trousers",
+  "shoes": "tall_boots",
+  "accessories": [
+   "waist_sash",
+   "arm_wraps",
+   "neck_scarf"
+  ],
+  "garmentStyles": {
+   "trousers": {
+    "pattern": "solid",
+    "color": "#1d1c1b"
+   },
+   "waist_sash": {
+    "pattern": "solid",
+    "color": "#6b1f1f"
+   },
+   "neck_scarf": {
+    "pattern": "solid",
+    "color": "#2a2826"
+   },
+   "arm_wraps": {
+    "pattern": "solid",
+    "color": "#2a2826"
+   },
+   "long_tunic": {
+    "pattern": "solid",
+    "color": "#1d1c1b"
+   }
+  }
+ }
+}

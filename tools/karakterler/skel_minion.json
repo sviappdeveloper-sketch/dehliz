@@ -1,0 +1,51 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "animations": false,
+  "weapon": "none",
+  "asian": 0,
+  "underwear": true,
+  "outfit": "none",
+  "hat": "none",
+  "jacket": "none",
+  "name": "skel_minion",
+  "seed": 71,
+  "gender": 1,
+  "ageYears": 50,
+  "muscle": 0.4,
+  "weight": 0.3,
+  "caucasian": 0.7,
+  "african": 0.3,
+  "hair": "short04",
+  "facialHair": "stubble",
+  "eyes": "ice",
+  "skinTint": "#a9b0a0",
+  "top": "tattered_shirt",
+  "bottom": "tattered_pants",
+  "shoes": "none",
+  "accessories": [
+   "waist_sash"
+  ],
+  "garmentStyles": {
+   "tattered_shirt": {
+    "pattern": "tattered",
+    "color": "#6b6252"
+   },
+   "tattered_pants": {
+    "pattern": "tattered",
+    "color": "#3d362c"
+   },
+   "waist_sash": {
+    "pattern": "solid",
+    "color": "#4a3d2c"
+   }
+  }
+ }
+}

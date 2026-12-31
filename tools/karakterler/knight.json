@@ -1,0 +1,59 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "animations": false,
+  "weapon": "none",
+  "asian": 0,
+  "underwear": true,
+  "outfit": "none",
+  "hat": "none",
+  "jacket": "none",
+  "name": "knight",
+  "seed": 11,
+  "gender": 1,
+  "ageYears": 30,
+  "muscle": 0.62,
+  "weight": 0.45,
+  "height": 0.6,
+  "caucasian": 0.75,
+  "african": 0.25,
+  "hair": "short02",
+  "facialHair": "short_beard",
+  "hairColor": "#2a1d14",
+  "beardColor": "#2a1d14",
+  "eyes": "brown",
+  "top": "long_tunic",
+  "bottom": "trousers",
+  "shoes": "tall_boots",
+  "accessories": [
+   "waist_sash",
+   "arm_wraps"
+  ],
+  "garmentStyles": {
+   "long_tunic": {
+    "pattern": "solid",
+    "color": "#7a1f1c",
+    "color2": "#c79a3b"
+   },
+   "trousers": {
+    "pattern": "solid",
+    "color": "#2a2420"
+   },
+   "waist_sash": {
+    "pattern": "solid",
+    "color": "#c79a3b"
+   },
+   "arm_wraps": {
+    "pattern": "solid",
+    "color": "#e2d6c0"
+   }
+  }
+ }
+}

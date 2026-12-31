@@ -1,5 +1,5 @@
 // Dehliz — oyun verileri (kahramanlar, silahlar, eşyalar, yaratıklar, bölümler)
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const CELL = 5;          // bir labirent hücresi 5x5 birim (kalın kaya duvarlar)
 export const WALL_H = 0.8;      // duvar yüksekliği ölçeği (4 * 0.8 = 3.2)
 
@@ -88,7 +88,7 @@ export function levelParams(n) {
     food: Math.max(1, Math.round(size * size * 0.012 * (1.1 - g * 0.5))),
     goldPiles: Math.round(3 + size * 0.5),
     chests: 1 + Math.floor(size / 9),
-    merchants: n < 2 ? 0 : (n < 30 ? 1 : 2),
+    merchants: 0, // tüccar yok: eksilen malzeme altınla tek dokunuşla alınır
     traps: n < 4 ? 0 : Math.round(size * (0.2 + g * 0.5)),
     memorize: Math.round(Math.max(7, 22 - g * 15 - k * 0.3)),
     boss: (n % 10 === 0),

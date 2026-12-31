@@ -1,0 +1,64 @@
+{
+ "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false,
+  "teeth": "none",
+  "tongue": false,
+  "animations": false,
+  "weapon": "none",
+  "asian": 0,
+  "underwear": true,
+  "outfit": "none",
+  "hat": "none",
+  "jacket": "none",
+  "name": "barbarian",
+  "seed": 23,
+  "gender": 1,
+  "ageYears": 36,
+  "muscle": 0.85,
+  "weight": 0.6,
+  "height": 0.5,
+  "caucasian": 0.6,
+  "african": 0.4,
+  "hair": "buzz",
+  "facialHair": "full_beard",
+  "hairColor": "#1d1611",
+  "beardColor": "#1d1611",
+  "eyes": "darkbrown",
+  "top": "tunic",
+  "bottom": "trousers",
+  "shoes": "tall_boots",
+  "accessories": [
+   "waist_sash",
+   "shoulder_drape",
+   "arm_wraps"
+  ],
+  "garmentStyles": {
+   "tunic": {
+    "pattern": "solid",
+    "color": "#3c4a3a"
+   },
+   "trousers": {
+    "pattern": "solid",
+    "color": "#25201b"
+   },
+   "waist_sash": {
+    "pattern": "solid",
+    "color": "#8a2a22"
+   },
+   "shoulder_drape": {
+    "pattern": "solid",
+    "color": "#6b5a3a",
+    "color2": "#2b2318"
+   },
+   "arm_wraps": {
+    "pattern": "solid",
+    "color": "#4a3524"
+   }
+  }
+ }
+}

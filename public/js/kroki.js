@@ -55,12 +55,13 @@ export function drawKroki(canvas, L, opts = {}) {
   label(x, 'GİRİŞ', gx + cs * 0.1, gy - cs * 0.85, cs, '#1f6a25');
   if (L.boss) emoji(x, '💀', ox + L.boss.x * cs + cs / 2, oy + L.boss.y * cs + cs / 2, cs * 0.7);
   // oyuncu (harita parşömeni)
-  if (opts.player) { const p = opts.player; x.fillStyle = '#1550c8'; x.beginPath(); x.arc(ox + p.x / 4 * cs, oy + p.z / 4 * cs, cs * 0.22, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); }
+  if (opts.player) { const p = opts.player; x.fillStyle = '#1550c8'; x.beginPath(); x.arc(ox + p.x / CELL * cs, oy + p.z / CELL * cs, cs * 0.22, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); }
   // pusula
-  x.fillStyle = 'rgba(60,35,12,.8)'; x.font = `900 ${Math.round(cs * 0.6 + 8)}px Rubik,sans-serif`; x.textAlign = 'right'; x.fillText('K ↑', W_ - 22, 40);
+  x.fillStyle = 'rgba(60,35,12,.8)'; x.font = `900 ${Math.round(cs * 0.6 + 8)}px Rubik,sans-serif`; x.textAlign = 'right'; x.font = `900 ${Math.round(cs * 0.4 + 7)}px Rubik,sans-serif`; x.fillText('K ↑', W_ - 10, Math.round(cs * 0.4 + 10));
   return { cs, ox, oy };
 }
-function label(x, t, px, py, cs, col) { x.font = `900 ${Math.max(12, Math.round(cs * 0.5))}px Rubik,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.strokeStyle = 'rgba(241,223,179,.9)'; x.strokeText(t, px, py); x.fillStyle = col; x.fillText(t, px, py); }
+function label(x, t, px, py, cs, col) { x.font = `900 ${Math.max(12, Math.round(cs * 0.5))}px Rubik,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  { const w = x.measureText(t).width / 2 + 6, h = Math.max(12, cs * 0.5) / 2 + 4, W = x.canvas.width / (x.getTransform().a || 1), H = x.canvas.height / (x.getTransform().d || 1); px = Math.max(w, Math.min(W - w, px)); py = Math.max(h, Math.min(H - h, py)); } x.lineWidth = 4; x.strokeStyle = 'rgba(241,223,179,.9)'; x.strokeText(t, px, py); x.fillStyle = col; x.fillText(t, px, py); }
 function emoji(x, e, px, py, s) { x.font = `${Math.round(s)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, px, py); }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 

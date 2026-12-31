@@ -41,7 +41,7 @@ const segDist = (px, pz, ax, az, bx, bz) => {
   const qx = ax + dx * t - px, qz = az + dz * t - pz; return Math.sqrt(qx * qx + qz * qz);
 };
 
-export const WALL_TOP = 2.9;
+export const WALL_TOP = 4.4;
 
 // Mağara alanı: labirent yolları iskeletinden uzaklık alanı -> yükseklik
 export function makeCaveField(L) {
@@ -91,7 +91,14 @@ export function makeCaveField(L) {
     return prof * top + fine * 0.38 * Math.min(1, d * 1.6) + 0.05 * fine;
   }
   function wet(x, z) { return NZ.fbm(x * 0.11 + 40, z * 0.11 - 20, 3); }
-  return { sdf, height, wet, NZ };
+  // tavan: yolun üstünde 3.1-3.9 m, duvara doğru alçalır; yer yer sarkıt çıkıntıları
+  function ceil(x, z) {
+    const d = sdf(x, z), mid = NZ.fbm(x * 0.22 + 7, z * 0.22 - 5, 3), fine = NZ.fbm(x * 1.1 - 3, z * 1.1 + 8, 2);
+    let c = 3.45 + mid * 0.55 - Math.max(0, fine - 0.25) * 1.4;
+    if (d > 0) c -= Math.min(1.6, d * 1.15);
+    return c;
+  }
+  return { sdf, height, wet, ceil, NZ };
 }
 
 // ---------- triplanar kaya malzemesi ----------
@@ -155,10 +162,13 @@ vec3 gBw; float gGround; float gWet;`)
 
 // ---------- mağara örgüsü (parça parça; komşu parçalar aynı fonksiyonla birleşir) ----------
 export function buildCaveMesh(L, field, group, tint) {
-  const { m } = L;
-  return buildHeightMesh(field, [-CELL * 3.6, -CELL * 1.6, m.w * CELL + CELL * 1.6, m.h * CELL + CELL * 1.6], m.w > 16 ? 0.5 : 0.4, group, caveMaterial(tint));
+  const { m } = L; const B = [-CELL * 3.6, -CELL * 1.6, m.w * CELL + CELL * 1.6, m.h * CELL + CELL * 1.6];
+  const res = buildHeightMesh(field, B, m.w > 16 ? 0.5 : 0.4, group, caveMaterial(tint), { cullAbove: 4.05 });
+  if (field.ceil) buildHeightMesh(field, B, 0.6, group, res.mat, { ceiling: true });
+  return res;
 }
-export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat) {
+export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat, opts = {}) {
+  const hf = opts.ceiling ? field.ceil : field.height; const flip = !!opts.ceiling;
   const CH = 20; // 20 m parçalar
   const meshes = [];
   const eps = STEP;
@@ -166,7 +176,8 @@ export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat) {
     const nx = Math.ceil(Math.min(CH, x1 - cx0) / STEP) + 1, nz = Math.ceil(Math.min(CH, z1 - cz0) / STEP) + 1;
     // önce yükseklik ızgarası (kenarlarda 1 fazla: normaller için)
     const W2 = nx + 2, H2 = nz + 2; const hgt = new Float32Array(W2 * H2);
-    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) hgt[j * W2 + i] = field.height(cx0 + (i - 1) * STEP, cz0 + (j - 1) * STEP);
+    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) hgt[j * W2 + i] = hf(cx0 + (i - 1) * STEP, cz0 + (j - 1) * STEP);
+    const solid = flip ? new Uint8Array(nx * nz) : null;
     const pos = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3), wet = new Float32Array(nx * nz), ao = new Float32Array(nx * nz);
     let allTop = true;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -174,7 +185,8 @@ export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat) {
       if (h < WALL_TOP * 0.55) allTop = false;
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
       const hl = hgt[(j + 1) * W2 + i], hr = hgt[(j + 1) * W2 + i + 2], hd = hgt[j * W2 + i + 1], hu = hgt[(j + 2) * W2 + i + 1];
-      let ax = hl - hr, ay = 2 * eps, az = hd - hu; const l = Math.hypot(ax, ay, az); nor[k * 3] = ax / l; nor[k * 3 + 1] = ay / l; nor[k * 3 + 2] = az / l;
+      let ax = hl - hr, ay = 2 * eps, az = hd - hu; const l = Math.hypot(ax, ay, az) * (flip ? -1 : 1); nor[k * 3] = ax / l; nor[k * 3 + 1] = ay / l; nor[k * 3 + 2] = az / l;
+      if (flip) solid[k] = field.sdf(x, z) > 1.7 ? 1 : 0;
       wet[k] = field.wet(x, z);
       // kuytu gölgesi: çevresine göre çukur noktalar koyu
       const avg = (hl + hr + hd + hu) * 0.25; const cav = Math.max(0, avg - h);
@@ -184,14 +196,17 @@ export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat) {
     const idx = new (nx * nz > 65535 ? Uint32Array : Uint16Array)((nx - 1) * (nz - 1) * 6); let t = 0;
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      if (flip && solid[a] && solid[b] && solid[c] && solid[d]) continue;
+      if (!flip && opts.cullAbove && pos[a * 3 + 1] > opts.cullAbove && pos[b * 3 + 1] > opts.cullAbove && pos[c * 3 + 1] > opts.cullAbove && pos[d * 3 + 1] > opts.cullAbove) continue;
       // köşegeni yüksekliğe göre seç: daha yumuşak sırtlar
-      if (Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) { idx[t++] = a; idx[t++] = c; idx[t++] = d; idx[t++] = a; idx[t++] = d; idx[t++] = b; }
+      if (Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) { if (flip) { idx[t++] = a; idx[t++] = d; idx[t++] = c; idx[t++] = a; idx[t++] = b; idx[t++] = d; } else { idx[t++] = a; idx[t++] = c; idx[t++] = d; idx[t++] = a; idx[t++] = d; idx[t++] = b; } }
+      else if (flip) { idx[t++] = a; idx[t++] = b; idx[t++] = c; idx[t++] = b; idx[t++] = d; idx[t++] = c; }
       else { idx[t++] = a; idx[t++] = c; idx[t++] = b; idx[t++] = b; idx[t++] = c; idx[t++] = d; }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('aWet', new THREE.BufferAttribute(wet, 1)); g.setAttribute('aAo', new THREE.BufferAttribute(ao, 1));
-    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+    g.setIndex(new THREE.BufferAttribute(t < idx.length ? idx.slice(0, t) : idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
     const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; group.add(mesh); meshes.push(mesh);
   }
   return { meshes, mat };
@@ -264,20 +279,27 @@ export function makeDust() {
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; return pts;
 }
 
-// Menü için küçük bir mağara salonu: ortada oda, arkada ışığa açılan dar geçit
+// Giriş ekranı için mağara tüneli: kameranın önünden uzaktaki ağza doğru kıvrılarak uzanır
 export function makeMenuField() {
   const NZ = makeNoise(4242);
+  const P = [[0, 4], [0.1, -4], [-0.4, -12], [0.5, -21], [0.6, -32]];
   function sdf(x, z) {
-    const wx = x + NZ.fbm(x * 0.12, z * 0.12, 2) * 0.6, wz = z + NZ.fbm(z * 0.12 + 9, x * 0.12, 2) * 0.6;
-    const room = Math.hypot(wx * 0.82, (wz + 1.2) * 1.05) - 4.6;
-    const tun = segDist(wx, wz, 0.6, -3, 1.4, -18) - (1.5 + NZ.fbm(x * 0.3, z * 0.3, 2) * 0.4);
-    return Math.min(room, tun) - NZ.fbm(x * 0.25 + 3, z * 0.25, 3) * 0.5;
+    const wx = x + NZ.fbm(x * 0.15, z * 0.15, 2) * 0.35, wz = z + NZ.fbm(z * 0.15 + 9, x * 0.15, 2) * 0.35;
+    let best = 1e9; for (let i = 0; i < P.length - 1; i++) best = Math.min(best, segDist(wx, wz, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]));
+    const r = 1.75 + NZ.fbm(x * 0.25 + 3, z * 0.25, 3) * 0.45 + (z < -26 ? (-26 - z) * 0.12 : 0);
+    return best - r;
   }
   function height(x, z) {
     const d = sdf(x, z); const fine = NZ.fbm(x * 0.9, z * 0.9, 3), mid = NZ.fbm(x * 0.35 - 11, z * 0.35 + 3, 3);
     if (d <= 0) return 0.06 * fine + 0.03 * mid;
-    const t = Math.min(1, d / 2.2); const prof = 1 - Math.pow(1 - t, 1.6);
-    return prof * (7.5 + mid * 2) + fine * 0.5 * Math.min(1, d * 1.2);
+    const t = Math.min(1, d / 1.4); const prof = 1 - Math.pow(1 - t, 2.2);
+    return prof * (5.5 + mid * 1.2) + fine * 0.4 * Math.min(1, d * 1.4);
   }
-  return { sdf, height, wet: (x, z) => NZ.fbm(x * 0.15 + 40, z * 0.15 - 20, 3) };
+  function ceil(x, z) {
+    const d = sdf(x, z), mid = NZ.fbm(x * 0.22 + 7, z * 0.22 - 5, 3), fine = NZ.fbm(x * 1.1 - 3, z * 1.1 + 8, 2);
+    let c = 3.6 + mid * 0.5 - Math.max(0, fine - 0.25) * 1.3 + (z < -24 ? (-24 - z) * 0.35 : 0);
+    if (d > 0) c -= Math.min(1.8, d * 1.1);
+    return c;
+  }
+  return { sdf, height, ceil, wet: (x, z) => NZ.fbm(x * 0.15 + 40, z * 0.15 - 20, 3) };
 }

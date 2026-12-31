@@ -6,6 +6,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -37,6 +38,9 @@ public class MainActivity extends Activity {
         .build();
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
+    web.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void exit() { runOnUiThread(() -> finishAndRemoveTask()); }
+    }, "DehlizApp");
     s.setDomStorageEnabled(true);
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setAllowFileAccess(false);
