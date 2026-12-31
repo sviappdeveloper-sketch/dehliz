@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
 import * as SkeletonUtils from '../lib/SkeletonUtils.js';
+import { realSpider, realSlime, realGhost, realWorm } from './realgear.js';
+import { TEX } from './cave.js';
+const REAL = { spider: realSpider, slime: realSlime, ghost: realGhost, worm: realWorm };
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -118,6 +121,7 @@ function eyes(parent, y, z, sep, r, color = 0xfff3c2, glow = 0xffcc44) {
 
 export function makeCreature(model, tint) {
   const g = new THREE.Group(); const parts = {}; g.userData.parts = parts;
+  if (REAL[model] && TEX.rockNor) { REAL[model](g, parts, tint); if (model === 'ghost') g.userData.hover = 0.35; g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (!o.material.transparent) o.castShadow = true; } }); return g; }
   if (model === 'bat') {
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), toon(tint || 0x5b3a6e)); body.scale.set(1, 0.9, 1.1); g.add(body);
     const ear = new THREE.ConeGeometry(0.1, 0.26, 8);

@@ -22,3 +22,7 @@ Gerçekçi yaratıklar (assets/beasts/*.glb), hepsi CC0 1.0; tools/yaratiklari-h
 
 Kalkan (assets/props/kite_shield.glb): "Kite Shield", Poly Haven, CC0 1.0 — https://polyhaven.com/a/kite_shield
 (GitHub kopyası: zuujis-cc0/polyhaven-models-weapons)
+
+Ahşap, ağaç kabuğu ve metal dokuları (tex/wood_*, bark_*, metal_*, rust_col): Poly Haven, CC0 1.0 — dark_wood, bark_brown_02,
+metal_plate, rusty_metal_02 (polyhaven.com; GitHub kopyaları zuujis-cc0/polyhaven-textures-wood ve -metal). 512 piksele küçültüldü.
+Balta, arbalet, asa, değnek, örümcek, balçık, hayalet ve kum solucanı bu dokularla js/realgear.js içinde kod ile kuruldu.

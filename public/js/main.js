@@ -1,6 +1,7 @@
 // Dehliz — giriş noktası: ekranlar, menü, hazırlık, kroki, HUD, kontroller
 import * as THREE from 'three';
 import { loadAll, Rig, A, blob, prop } from './assets.js';
+import { buildRealWeapons } from './realgear.js';
 import { loadCaveTextures, makeMenuField, caveMaterial, buildHeightMesh, makeDust } from './cave.js';
 import { makeTorches, makeFlames } from './world.js';
 import { HEROES, WEAPONS, ITEMS, TIERS, levelParams, VERSION, RIVALS, CELL } from './data.js';
@@ -24,7 +25,7 @@ const HMAP = Object.fromEntries(HEROES.map(h => [h.id, h]));
 const S = Save.load();
 Audio.setMusic(S.music); Audio.setSfx(S.sfx);
 let game = null, state = 'loading', showcase = null, last = performance.now();
-const input = { mx: 0, mz: 0, attack: false, sprint: false, dodge: false, look: 0, lookY: 0 };
+const input = { mx: 0, mz: 0, attack: false, sprint: false, dodge: false, look: 0, lookY: 0, turn: 0, runLock: false };
 
 function screen(html, cls = 'dim') { onMain = false; ui.innerHTML = `<div class="scr ${cls}">${html}</div>`; return ui.firstChild; }
 function toast(t, ms = 2200) { const d = document.createElement('div'); d.textContent = t; toastBox.appendChild(d); setTimeout(() => d.remove(), ms); while (toastBox.children.length > 3) toastBox.firstChild.remove(); }
@@ -214,7 +215,7 @@ function settings() {
     <div class="toggle">Müzik <button class="btn small ${S.music ? '' : 'sec'}" id="tm">${S.music ? 'Açık' : 'Kapalı'}</button></div>
     <div class="toggle">Ses efektleri <button class="btn small ${S.sfx ? '' : 'sec'}" id="ts">${S.sfx ? 'Açık' : 'Kapalı'}</button></div>
     <div class="toggle">Kamera <button class="btn small" id="tc">${(S.cam || 'tps') === 'fps' ? 'Karakterin gözünden' : 'Omuz arkasından'}</button></div>
-    <div class="sub" style="font-size:min(2.8vh,12px)">Karakterler ve animasyonlar: Ara 3D Gen (MIT; MakeHuman CC0; hareket yakalama: CMU Graphics Lab, mocap.cs.cmu.edu) · Yaratıklar: Danimal, Tozan, Snabisch (OpenGameArt, CC0), Grab3D (CC0) · Kalkan: Poly Haven (CC0) · Kaya dokuları: ambientCG (CC0) · Eşyalar: KayKit Dungeon Remastered (Kay Lousberg, CC0) · Sesler: ElevenLabs · three.js (MIT) · Rubik yazı tipi (OFL)</div>
+    <div class="sub" style="font-size:min(2.8vh,12px)">Karakterler ve animasyonlar: Ara 3D Gen (MIT; MakeHuman CC0; hareket yakalama: CMU Graphics Lab, mocap.cs.cmu.edu) · Yaratıklar: Danimal, Tozan, Snabisch (OpenGameArt, CC0), Grab3D (CC0) · Kalkan ve ahşap, kabuk, metal dokuları: Poly Haven (CC0) · Kaya dokuları: ambientCG (CC0) · Eşyalar: KayKit Dungeon Remastered (Kay Lousberg, CC0) · Sesler: ElevenLabs · three.js (MIT) · Rubik yazı tipi (OFL)</div>
     <button class="btn sec" id="back">Tamam</button></div>`);
   click($('#tm'), () => { S.music = !S.music; Audio.setMusic(S.music); Save.save(); settings(); });
   click($('#ts'), () => { S.sfx = !S.sfx; Audio.setSfx(S.sfx); Save.save(); settings(); });
@@ -231,7 +232,7 @@ function start(cfg) {
   state = 'kroki'; view = 'menu';
   const s = screen(`<div id="kroki"><canvas id="krokiCanvas"></canvas><div class="kside">
       <h2 style="margin:0">${cfg.mode === 'adventure' ? 'Bölüm ' + P.n : cfg.mode === 'race' ? 'Rekabet' : 'Takım Yarışı'}</h2>
-      <div class="sub" style="margin:0">Krokiyi ezberle! İçeride harita yok. <b style="color:#ff8a7a">Kırmızı çarpı</b> doğru çıkış, diğer kapılar tuzak.</div>
+      <div class="sub" style="margin:0">Krokiyi ezberle! İçeride harita yok. <b style="color:#9ff08f">Yeşil ok</b> giriş, <b style="color:#ff8a7a">kırmızı ok</b> doğru çıkış. Ayak izleri yolu gösterir; diğer çıkışlar tehlikeli.</div>
       <div class="countdown" id="cd">${P.memorize}</div>
       <button class="btn" id="go">Başla ▶</button>
       <button class="btn sec small" id="back">Vazgeç</button></div></div>`, 'dim');
@@ -266,7 +267,8 @@ function buildHud(cfg) {
     <canvas class="minimap" id="mini" width="150" height="150"></canvas>
     <button class="btn sec small pause" id="hPause">⏸</button>
     <button class="btn sec small camt" id="hCam">👁️</button>
-    <div id="joy"><div class="joyb hidden"><div class="joyk"></div></div></div>
+    <div id="joy"><div class="joyb"><div class="joyk"></div><div class="joyarr">▲</div></div><div class="runlock hidden" id="runLock">🔒 Koşuyor</div></div>
+    <div class="turnb"><div class="abtn sm" id="aTurnL">⟲</div><div class="abtn sm" id="aTurnR">⟳</div></div>
     <div id="look"></div>
     <div class="wslots" id="wslots"></div>
     <div class="actions">
@@ -315,11 +317,18 @@ function clearFloat() { dmgLayer.forEach(f => f.d.remove()); dmgLayer = []; }
 
 // --- dokunmatik kontroller ---
 function bindControls() {
-  const joy = $('#joy'), base = $('.joyb', joy), knob = $('.joyk', joy); let jid = null, ox = 0, oy = 0;
-  const R = () => base.offsetWidth / 2 || 70;
-  joy.addEventListener('pointerdown', (e) => { Audio.init(); jid = e.pointerId; ox = e.clientX; oy = e.clientY; base.style.left = ox + 'px'; base.style.top = (oy - joy.getBoundingClientRect().top) + 'px'; base.classList.remove('hidden'); joy.setPointerCapture(e.pointerId); });
-  joy.addEventListener('pointermove', (e) => { if (e.pointerId !== jid) return; let dx = e.clientX - ox, dy = e.clientY - oy; const r = R(), l = Math.hypot(dx, dy); if (l > r) { dx *= r / l; dy *= r / l; } input.mx = dx / r; input.mz = dy / r; knob.style.transform = `translate(${dx * 0.75}px,${dy * 0.75}px)`; });
-  const up = (e) => { if (e.pointerId !== jid) return; jid = null; input.mx = input.mz = 0; base.classList.add('hidden'); knob.style.transform = ''; };
+  // PUBG tarzı sabit yön kolu: dinlenirken sol altta görünür, dokununca parmağın altına gelir;
+  // kolu halkanın üstüne doğru itince koşu kilitlenir, kola yeniden dokununca bırakılır
+  const joy = $('#joy'), base = $('.joyb', joy), knob = $('.joyk', joy), lock = $('#runLock'); let jid = null, ox = 0, oy = 0;
+  const R = () => base.offsetWidth / 2 || 60;
+  const rest = () => { base.style.left = ''; base.style.top = ''; base.classList.remove('active'); };
+  const setLock = (on) => { input.runLock = on; lock.classList.toggle('hidden', !on); if (!on && !input._sprintBtn) input.sprint = false; };
+  joy.addEventListener('pointerdown', (e) => { Audio.init(); jid = e.pointerId; if (input.runLock) setLock(false); const jr = joy.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; base.style.left = (ox - jr.left) + 'px'; base.style.top = (oy - jr.top) + 'px'; base.classList.add('active'); joy.setPointerCapture(e.pointerId); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId !== jid) return; let dx = e.clientX - ox, dy = e.clientY - oy; const r = R(), l = Math.hypot(dx, dy);
+    const wantLock = dy < -r * 1.45 && Math.abs(dx) < r * 0.8; lock.classList.toggle('hidden', !wantLock && !input.runLock); lock.classList.toggle('arm', wantLock);
+    if (l > r) { dx *= r / l; dy *= r / l; } input.mx = dx / r; input.mz = dy / r; input._wantLock = wantLock; knob.style.transform = `translate(${dx * 0.8}px,${dy * 0.8}px)`; });
+  const up = (e) => { if (e.pointerId !== jid) return; jid = null; knob.style.transform = ''; rest(); lock.classList.remove('arm');
+    if (input._wantLock) { input._wantLock = false; setLock(true); input.mx = 0; input.mz = -1; input.sprint = true; } else { input.mx = input.mz = 0; lock.classList.add('hidden'); } };
   joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
   const look = $('#look'); let lid = null, lx = 0, ly = 0;
   look.addEventListener('pointerdown', (e) => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; look.setPointerCapture(e.pointerId); });
@@ -327,7 +336,8 @@ function bindControls() {
   look.addEventListener('pointerup', () => lid = null); look.addEventListener('pointercancel', () => lid = null);
   const hold = (el, on, off) => { el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.classList.add('down'); Audio.init(); on(); el.setPointerCapture(e.pointerId); }); const u = () => { el.classList.remove('down'); off?.(); }; el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); };
   hold($('#aAtk'), () => input.attack = true, () => input.attack = false);
-  hold($('#aRun'), () => input.sprint = !input.sprint ? true : false, null);
+  hold($('#aRun'), () => { input.sprint = !input.sprint; input._sprintBtn = input.sprint; $('#aRun').classList.toggle('on', input.sprint); }, null);
+  hold($('#aTurnL'), () => input.turn = -1, () => input.turn = 0); hold($('#aTurnR'), () => input.turn = 1, () => input.turn = 0);
   hold($('#aDodge'), () => input.dodge = true);
   hold($('#aKit'), () => game?.useItem('kit')); hold($('#aFood'), () => game?.useItem('food'));
 }
@@ -337,7 +347,7 @@ addEventListener('keydown', (e) => { keys[e.code] = 1; Audio.init(); if (state !
   if (e.code === 'Digit1') game.equip(0); if (e.code === 'Digit2') game.equip(1); if (e.code === 'Digit3') game.equip(2);
   if (e.code === 'KeyF') game.useItem('kit'); if (e.code === 'KeyG') game.useItem('food'); if (e.code === 'KeyE' && game.offer) game.quickBuy(game.offer.id); if (e.code === 'Escape') pauseMenu(); });
 addEventListener('keyup', (e) => { keys[e.code] = 0; if (e.code === 'Space') input.attack = false; if (e.code === 'ShiftLeft') input.sprint = false; });
-function keyMove() { const kx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), kz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0); if (kx || kz) { input.mx = kx; input.mz = kz; input._k = 1; } else if (input._k) { input.mx = input.mz = 0; input._k = 0; } if (keys.ArrowLeft) input.look -= 8; if (keys.ArrowRight) input.look += 8; if (keys.ArrowUp) input.lookY -= 6; if (keys.ArrowDown) input.lookY += 6; }
+function keyMove() { if (input.turn) input.look += input.turn * 9; if (input.runLock) { input.mz = -1; input.mx = 0; } const kx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), kz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0); if (kx || kz) { input.mx = kx; input.mz = kz; input._k = 1; } else if (input._k) { input.mx = input.mz = 0; input._k = 0; } if (keys.ArrowLeft) input.look -= 8; if (keys.ArrowRight) input.look += 8; if (keys.ArrowUp) input.lookY -= 6; if (keys.ArrowDown) input.lookY += 6; }
 
 function pauseMenu() {
   if (!game || game.over) return; game.paused = true;
@@ -434,7 +444,7 @@ window.kfsPause = () => { pauseAll(); if (state === 'play' && game && !game.over
 (async () => {
   const prog = loadingScreen();
   requestAnimationFrame(frame);
-  try { await Promise.all([loadAll(prog), loadCaveTextures(renderer)]); } catch (e) { screen(`<h2>Yükleme hatası</h2><div class="sub">${e.message}</div>`); console.error(e); return; }
+  try { await Promise.all([loadAll(prog), loadCaveTextures(renderer)]); buildRealWeapons(A); } catch (e) { screen(`<h2>Yükleme hatası</h2><div class="sub">${e.message}</div>`); console.error(e); return; }
   showcase = makeShowcase();
   if (location.hash.startsWith('#test')) { const n = +(location.hash.split('=')[1] || 1); S.weapons = WEAPONS.map(w => w.id); start({ mode: 'adventure', n, loadout: ['sword', 'crossbow', 'fire'], kits: 1, foods: 1, hero: S.hero }); window.__go = () => document.querySelector('#go')?.click(); return; }
   menu();

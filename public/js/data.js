@@ -1,5 +1,5 @@
 // Dehliz — oyun verileri (kahramanlar, silahlar, eşyalar, yaratıklar, bölümler)
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 export const CELL = 9;          // bir labirent hücresi 9x9 m: geniş ve yüksek mağara tünelleri
 export const WALL_H = 0.8;      // duvar yüksekliği ölçeği (4 * 0.8 = 3.2)
 

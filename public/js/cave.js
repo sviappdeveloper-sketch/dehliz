@@ -4,7 +4,7 @@ import { CELL } from './data.js';
 import { N, E, S, W } from './maze.js';
 
 export const TEX = {};
-const TEX_FILES = { rockCol: 'rock_col', rockNor: 'rock_nor', groundCol: 'ground_col', groundNor: 'ground_nor' };
+const TEX_FILES = { rockCol: 'rock_col', rockNor: 'rock_nor', groundCol: 'ground_col', groundNor: 'ground_nor', woodCol: 'wood_col', woodNor: 'wood_nor', barkCol: 'bark_col', barkNor: 'bark_nor', metalCol: 'metal_col', metalNor: 'metal_nor', rustCol: 'rust_col' };
 export async function loadCaveTextures(renderer) {
   const ld = new THREE.TextureLoader();
   const aniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);

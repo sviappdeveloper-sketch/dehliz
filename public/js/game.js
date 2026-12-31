@@ -33,7 +33,7 @@ export class Game {
     for (const mb of L.mobs) if (!(cfg.mode !== 'adventure' && Math.random() < 0.35)) this.spawnMob(mb.type, mb.x, mb.y);
     if (L.boss && cfg.mode === 'adventure') this.spawnBoss(L.boss);
     if (cfg.mode !== 'adventure') this.makeBots();
-    this.camYaw = -Math.PI / 2; this.camPitch = 0.98; this.camDist = 10; this.camMode = this.cfg.cam || 'tps'; this.camLook = -0.08; this.lookT = 0; this.turnRate = 0;
+    this.camYaw = -Math.PI / 2; this.camPitch = 0.98; this.camDist = 10; this.camMode = this.cfg.cam || 'tps'; this.camLook = -0.08; this.lookT = 0; this.turnRate = 0; this.introT = this.cam0 = 2.8;
     this.camera.position.set(this.pl.pos.x - 6, 7, this.pl.pos.z);
     this.shake = 0; this.bossAwake = false; Audio.boss(false);
   }
@@ -726,7 +726,16 @@ export class Game {
       cam.position.lerp(want, Math.min(1, dt * 12));
     }
     if (this.shake > 0) { cam.position.x += (Math.random() - .5) * this.shake * 0.25; cam.position.y += (Math.random() - .5) * this.shake * 0.25; }
-    tmpV3.set(cam.position.x + fx * cl * 10, cam.position.y + sl * 10, cam.position.z + fz * cl * 10); cam.lookAt(tmpV3);
+    tmpV3.set(cam.position.x + fx * cl * 10, cam.position.y + sl * 10, cam.position.z + fz * cl * 10);
+    // açılış: karakter kameraya hafif yan dönük, yüzü görünür; sonra kamera omuz arkasına süzülür
+    if (this.introT > 0 && !fps) {
+      this.introT -= dt; if (Math.hypot(inp.mx, inp.mz) > 0.2 || inp.attack) this.introT = Math.min(this.introT, 0.55);
+      const k = Math.min(1, Math.max(0, this.introT) / 0.9), e = k * k * (3 - 2 * k), r = p.rot + 0.72;
+      const iv = this._iv || (this._iv = new THREE.Vector3()), lv = this._lv || (this._lv = new THREE.Vector3());
+      iv.set(p.pos.x + Math.sin(r) * 2.3, head.y + 0.02, p.pos.z + Math.cos(r) * 2.3); cam.position.lerp(iv, e);
+      lv.set(head.x, head.y - 0.25, head.z); tmpV3.lerp(lv, e);
+    }
+    cam.lookAt(tmpV3);
     this.updateFpWeapon(dt);
   }
   // birinci şahısta elde tutulan silah

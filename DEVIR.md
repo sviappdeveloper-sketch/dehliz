@@ -58,3 +58,9 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
 - `data.js`: yeni yaratıklar `rat` (Dev Mağara Faresi) ve `limule` (Bataklık Kabuklusu, zırhlı ve zehirli) kademe havuzlarına eklendi.
 - Kalkan: Poly Haven kite_shield `assets/props/kite_shield.glb` (tools/kalkani-hazirla.mjs), `Round_Shield` yerine geçer.
 - Bulunamayanlar: hareketli gerçekçi örümcek, balçık, hayalet, solucan; balta, arbalet, asa için ücretsiz ve lisansı uygun gerçekçi model yok. Bunlar hâlâ yordamsal / KayKit.
+
+## v0.6.0 — kendi kurduğum gerçek dokulu silah ve yaratıklar, yeni kroki, PUBG tarzı kontroller (31 Aralık 2026)
+- `js/realgear.js`: balta, arbalet, ateş asası, buz değneği (`buildRealWeapons`, main.js yüklemeden sonra çağırır) ve örümcek, balçık, hayalet, kum solucanı (`makeCreature` bunlara yönlenir). Dokular `assets/tex/` (Poly Haven, CC0), `cave.js` TEX_FILES ile yüklenir.
+- `kroki.js`: kapı kareleri ve kırmızı çarpı kalktı. Girişte yeşil, doğru çıkışta kırmızı ok; `m.path` ile doğru yol boyunca ayak izleri (kullanıcı istedi: "yolu göstersin").
+- Kontroller (main.js `bindControls`, style.css): sol altta her zaman görünen yön kolu; kolu halkanın üstüne itip bırakınca koşu kilitlenir. Kamera çevirme tuşları ⟲ ⟳ (`input.turn`). Tuşlar küçük ve yarı saydam, silah yuvaları alt ortada.
+- Açılış: `game.introT` 2,8 sn; kamera karakterin önünde hafif yanda, sonra omuz arkasına süzülür; hareket edince kısalır.
