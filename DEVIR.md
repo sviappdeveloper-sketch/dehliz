@@ -50,3 +50,11 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
 1. Telefonda deneme geri bildirimi, performans ayarı.
 3. Çevrimiçi rekabet/takım (telefonlar arası): ücretsiz seçenek, kart yok (kullanıcının diğer oyunlarındaki gibi).
 4. Mağaza: imzalı AAB, Play kaydı (kullanıcı onayıyla), depo mağaza öncesi gizlenecek.
+
+## v0.5.0 — gerçekçi yaratıklar ve kalkan (31 Aralık 2026)
+- `public/assets/beasts/`: yarasa (bat), dev fare (rat), bataklık kabuklusu (limule), kaya golemi (golem). Kaynaklar ve lisanslar `public/assets/LICENSES.txt` içinde, hepsi CC0. Üretim: `tools/yaratiklari-hazirla.mjs` (gltf-transform; golem 178 bin köşeden ~10 bin üçgene indirildi, dokular 512 px).
+- `assets.js`: `BEAST_INFO` (boy ve eksen), `Beast` sınıfı (kendi AnimationMixer'ı; klipler idle/walk/run/fly/attack/hit/die adlarıyla). `A.beasts[model]` varsa `spawnMob` yordamsal yaratık yerine bunu kullanır.
+- `game.js`: `animBeast` (hareket/boşta/uçuş klibi, vuruşta kırmızı parlama; saldırı klibi olmayan golem öne eğilir), ölümde `die` klibi ya da devrilme (`topple`).
+- `data.js`: yeni yaratıklar `rat` (Dev Mağara Faresi) ve `limule` (Bataklık Kabuklusu, zırhlı ve zehirli) kademe havuzlarına eklendi.
+- Kalkan: Poly Haven kite_shield `assets/props/kite_shield.glb` (tools/kalkani-hazirla.mjs), `Round_Shield` yerine geçer.
+- Bulunamayanlar: hareketli gerçekçi örümcek, balçık, hayalet, solucan; balta, arbalet, asa için ücretsiz ve lisansı uygun gerçekçi model yok. Bunlar hâlâ yordamsal / KayKit.

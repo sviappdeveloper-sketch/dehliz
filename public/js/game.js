@@ -1,6 +1,6 @@
 // Dehliz — oyun dünyası, oyuncu, yaratıklar, savaş, ganimet, yarış botları
 import * as THREE from 'three';
-import { A, Rig, makeCreature, blob, prop } from './assets.js';
+import { A, Rig, Beast, makeCreature, blob, prop } from './assets.js';
 import { CELL, HEROES, WEAPONS, CREATURES, TIERS, ITEMS, MERCHANT_STOCK } from './data.js';
 import { buildWorld, collide, collideField, los, cx, cz } from './world.js';
 import { N, E, S, W, DIRS } from './maze.js';
@@ -108,15 +108,16 @@ export class Game {
   spawnMob(type, gx, gy, opts = {}) {
     const d = CREATURES[type]; if (!d) return;
     const mult = this.P.mult * (opts.mult || 1) * (this.cfg.mode !== 'adventure' ? 0.8 : 1);
-    let rig = null, mesh;
+    let rig = null, mesh, beast = null;
     const scale = opts.scale || 1;
     if (d.model.startsWith('skel_')) { rig = new Rig(d.model, { scale, tint: opts.tint ?? d.tint, emissive: opts.emissive }); mesh = rig.group; if (d.weapon) rig.setWeapon([d.weapon]); rig.play('Idle', 0, 0.8 + Math.random() * 0.4); }
+    else if (A.beasts[d.model]) { beast = new Beast(d.model, scale, { tint: opts.tint, emissive: opts.emissive }); mesh = new THREE.Group(); mesh.add(beast.group); beast.play(beast.has('fly') ? 'fly' : beast.has('idle') ? 'idle' : 'walk', 0, beast.has('idle') || beast.has('fly') ? 1 : 0); beast.mixer.update(Math.random()); }
     else { mesh = new THREE.Group(); const c = makeCreature(d.model, opts.tint); c.scale.setScalar(scale * (d.model === 'golem' ? 1.15 : 1.15)); mesh.add(c); mesh.userData.c = c; }
     mesh.add(blob(1.2 * scale));
     const x = opts.x ?? cx(gx) + (Math.random() - 0.5) * 1.2, z = opts.z ?? cz(gy) + (Math.random() - 0.5) * 1.2;
     mesh.position.set(x, 0, z); this.scene.add(mesh);
     const mob = {
-      type, d, rig, mesh, pos: mesh.position, rot: Math.random() * 6, hp: d.hp * mult * (opts.hpMul || 1), hpMax: d.hp * mult * (opts.hpMul || 1), dmg: d.dmg * (0.7 + mult * 0.3) * (opts.dmgMul || 1),
+      type, d, rig, beast, mesh, pos: mesh.position, rot: Math.random() * 6, hp: d.hp * mult * (opts.hpMul || 1), hpMax: d.hp * mult * (opts.hpMul || 1), dmg: d.dmg * (0.7 + mult * 0.3) * (opts.dmgMul || 1),
       speed: d.speed * (0.9 + Math.random() * 0.2) * (opts.speedMul || 1), state: opts.alert ? 'chase' : 'wander', target: null, cd: 1 + Math.random(), wind: 0, slowT: 0, hitT: 0, lost: 0, alive: true,
       scale, small: opts.small, boss: opts.boss, t: Math.random() * 10, home: [gx, gy], wanderT: 0, vk: new THREE.Vector3(), aggro: null,
     };
@@ -384,6 +385,7 @@ export class Game {
     if (push && !mb.boss) { mb.pos.addScaledVector(push, 0.35); this.col(mb.pos, mb.radius); }
     this.cb.dmg?.(mb.pos, Math.round(dmg), crit ? 'crit' : '', mb.boss ? 3.2 : 1.8);
     if (mb.rig && !mb.boss && Math.random() < 0.6) mb.rig.once(Math.random() < 0.5 ? 'Hit_A' : 'Hit_B', 1.6);
+    else if (mb.beast && !mb.boss && mb.beast.has('hit') && mb.wind <= 0 && Math.random() < 0.5) mb.beast.once('hit', 1.4);
     if (mb.d.model.startsWith('skel')) Audio.play('bones', 0.6);
     if (mb.hp <= 0) this.killMob(mb);
     if (mb.boss) this.cb.boss?.(mb);
@@ -391,8 +393,9 @@ export class Game {
   killMob(mb) {
     mb.alive = false; this.kills++;
     if (mb.rig) { mb.rig.once(mb.d.model.startsWith('skel') ? 'Death_C_Skeletons' : 'Death_A', 1, 0.05); }
+    else if (mb.beast) { mb.beast.flash(false); if (!mb.beast.once('die', 1, true)) mb.beast.topple = true; }
     Audio.play(mb.d.model === 'slime' ? 'splat' : 'die', mb.boss ? 1.4 : 0.8);
-    setTimeout(() => this.fx.push({ mesh: mb.mesh, t: 0, life: 1.2, kind: 'fade' }), mb.rig ? 1300 : 50);
+    setTimeout(() => this.fx.push({ mesh: mb.mesh, t: 0, life: 1.2, kind: 'fade' }), mb.rig || mb.beast ? 1300 : 50);
     // ganimet
     const [g0, g1] = mb.d.gold; let gold = Math.round((g0 + Math.random() * (g1 - g0)) * (1 + this.P.n * 0.03));
     if (mb.boss) gold = 120 + this.P.n * 12;
@@ -417,7 +420,7 @@ export class Game {
     const p = this.pl;
     const targets = [p, ...this.bots.filter(b => b.alive && !b.finished)];
     for (const mb of this.mobs) {
-      if (!mb.alive) { mb.rig?.update(dt); continue; }
+      if (!mb.alive) { mb.rig?.update(dt); if (mb.beast) { const B = mb.beast; B.update(dt); if (B.topple) B.group.rotation.x = Math.min(1.45, B.group.rotation.x + dt * 2.6); if (mb.d.fly) B.group.position.y = Math.max(0.15, B.group.position.y - dt * 5); } continue; }
       mb.t += dt; mb.cd -= dt; mb.hitT -= dt; mb.slowT -= dt;
       const dP = mb.pos.distanceTo(p.pos);
       // uzaktakiler uyur (performans)
@@ -447,7 +450,7 @@ export class Game {
           if (mb.cd <= 0) { mb.cd = mb.d.cd * (mb.boss ? 0.6 : 1); mb.rig?.once('Spellcast_Shoot', 1.4); const dx = (t.pos.x - mb.pos.x) / d, dz = (t.pos.z - mb.pos.z) / d; setTimeout(() => mb.alive && this.shoot({ from: 'm', kind: 'ebolt', x: mb.pos.x + dx, z: mb.pos.z + dz, y: 1.3, dx, dz, speed: 11, dmg: mb.dmg }), 300); }
         } else if (d < range) {
           mb.rot = lerpAng(mb.rot, Math.atan2(t.pos.x - mb.pos.x, t.pos.z - mb.pos.z), dt * 10);
-          if (mb.cd <= 0 && mb.wind <= 0) { mb.wind = 0.38; if (mb.rig) mb.rig.once(mb.d.weapon === '2H_Axe' ? '2H_Melee_Attack_Chop' : mb.d.weapon ? '1H_Melee_Attack_Chop' : 'Unarmed_Melee_Attack_Punch_A', 1.5); }
+          if (mb.cd <= 0 && mb.wind <= 0) { mb.wind = 0.38; if (mb.beast) mb.beast.once('attack', 1.1); if (mb.rig) mb.rig.once(mb.d.weapon === '2H_Axe' ? '2H_Melee_Attack_Chop' : mb.d.weapon ? '1H_Melee_Attack_Chop' : 'Unarmed_Melee_Attack_Punch_A', 1.5); }
         } else {
           // yol bul: görüyorsa düz, görmüyorsa akış haritası
           if (see) move = tmpV.subVectors(t.pos, mb.pos).normalize();
@@ -503,7 +506,20 @@ export class Game {
       mb.rig?.once('2H_Melee_Attack_Spin', 1.2); setTimeout(() => { if (!mb.alive) return; this.explode(mb.pos, 3.6, mb.dmg * 1.1, false, 'bomb'); const d = mb.pos.distanceTo(this.pl.pos); if (d < 3.6) this.hurtPlayer(mb.dmg * 0.9); }, 500);
     }
   }
+  animBeast(mb, dt, moving) {
+    const B = mb.beast, t = mb.t; B.flash(mb.hitT > 0);
+    if (!B.busy()) {
+      if (B.has('fly')) B.play('fly', 0.2, mb.state === 'chase' ? 1.15 : 0.9);
+      else if (moving) { const run = mb.state === 'chase' && B.has('run'); B.play(run ? 'run' : 'walk', 0.2, Math.max(0.6, Math.min(1.6, mb.speed / (run ? 4 : 2.6)))); }
+      else B.play(B.has('idle') ? 'idle' : 'walk', 0.25, B.has('idle') ? 1 : 0);
+    }
+    B.update(dt);
+    if (mb.d.fly) B.group.position.y = 1.15 + Math.sin(t * 3) * 0.25;
+    // kendi saldırı kaydı olmayan golem: öne eğilip yumruk indirir
+    B.group.rotation.x = !B.has('attack') && mb.wind > 0 ? 0.32 : B.group.rotation.x * 0.8;
+  }
   animProc(mb, dt, moving) {
+    if (mb.beast) return this.animBeast(mb, dt, moving);
     const c = mb.mesh.userData.c; if (!c) return; const P = c.userData.parts, t = mb.t;
     const hit = mb.hitT > 0 ? 1.15 : 1; c.scale.setScalar(mb.scale * 1.15 * (mb.hitT > 0 ? 1.1 : 1));
     if (mb.d.model === 'bat') { const f = Math.sin(t * 22) * 0.9; P['wing-1'].rotation.z = f; P['wing1'].rotation.z = -f; c.position.y = 1.3 + Math.sin(t * 3) * 0.25; }
@@ -542,7 +558,7 @@ export class Game {
       b.rig.group.position.copy(b.pos); b.rig.group.rotation.y = b.rot;
     }
   }
-  killMobSilent(mb) { this.kills; Audio.play('die', 0.4); setTimeout(() => this.fx.push({ mesh: mb.mesh, t: 0, life: 1, kind: 'fade' }), 400); mb.rig?.once('Death_A', 1); for (let i = 0; i < 2; i++) this.dropItem('coin', mb.pos.x, mb.pos.z, 3); }
+  killMobSilent(mb) { this.kills; Audio.play('die', 0.4); setTimeout(() => this.fx.push({ mesh: mb.mesh, t: 0, life: 1, kind: 'fade' }), 400); mb.rig?.once('Death_A', 1); if (mb.beast && !mb.beast.once('die', 1, true)) mb.beast.topple = true; for (let i = 0; i < 2; i++) this.dropItem('coin', mb.pos.x, mb.pos.z, 3); }
   botFinish(b) {
     b.finished = true; this.finishOrder.push(b); b.rig.once('Cheer', 1); b.rig.group.visible = false;
     this.cb.toast?.(`${b.name} çıkışa ulaştı!`); Audio.play('door', 0.6);

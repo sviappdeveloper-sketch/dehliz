@@ -12,3 +12,13 @@ Karakterler ve animasyonlar (chars/*.glb, anims.glb, weapons.glb içindeki kıl�
 Hareket yakalama: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu). "The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." Bazı duruş/yürüyüş klipleri 100STYLE (CC BY 4.0, Ian Mason,
 Sebastian Starke, Taku Komura). Üretim betiği: tools/karakterleri-hazirla.mjs
+
+Gerçekçi yaratıklar (assets/beasts/*.glb), hepsi CC0 1.0; tools/yaratiklari-hazirla.mjs ile küçültüldü:
+- bat.glb: "Vampire Bat (Animated)", Danimal — https://opengameart.org/content/vampire-bat-animated
+- rat.glb: "Evil Giant Rat", Tozan — https://opengameart.org/content/evil-giant-rat
+- limule.glb: "Swamp Limule", Snabisch — https://opengameart.org/content/swamp-limule
+- golem.glb: "Stone Golem", Grab3D — https://grab3d.com/models/creatures/stone-golem/ (yapay zekâ destekli üretim, Grab3D'nin açıklamasına göre)
+(GitHub kopyası: oosawak/cc0-monsters)
+
+Kalkan (assets/props/kite_shield.glb): "Kite Shield", Poly Haven, CC0 1.0 — https://polyhaven.com/a/kite_shield
+(GitHub kopyası: zuujis-cc0/polyhaven-models-weapons)
