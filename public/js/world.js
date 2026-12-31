@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { A, prop } from './assets.js';
 import { CELL, WALL_H } from './data.js';
 import { N, E, S, W } from './maze.js';
-import { makeCaveField, buildCaveMesh, scatterRocks, makeDust } from './cave.js';
+import { makeCaveField, buildCaveMesh, scatterRocks, makeDust, OUT_LEN } from './cave.js';
+import { buildOutdoor, buildGoal, themesFor, THEMES } from './outdoor.js';
 
 export const cx = (x) => x * CELL + CELL / 2;
 export const cz = (y) => y * CELL + CELL / 2;
@@ -53,6 +54,14 @@ export function buildWorld(scene, L, tier) {
   const field = makeCaveField(L);
   const cave = buildCaveMesh(L, field, group, tier.tint ?? 0xffffff);
   scatterRocks(L, field, group, cave.mat);
+  // mağaranın dışındaki açık hava alanları
+  const [thIn, thOut] = themesFor(L.P.tier, L.P.n || 1);
+  const colliders = []; let goal = null;
+  for (const Z of field.zones) {
+    if (Z.r) continue; Z.theme = Z.kind === 'entry' ? thIn : thOut;
+    colliders.push(...buildOutdoor(field, Z, Z.theme, group, (L.P.seed | 0) + (Z.kind === 'entry' ? 11 : 29)));
+    if (Z.kind === 'exit') { const t = OUT_LEN * 0.86, gx = Z.a[0] + Z.u[0] * t, gz = Z.a[1] + Z.u[1] * t; goal = buildGoal(group, gx, field.height(gx, gz), gz, Math.atan2(-Z.u[1], Z.u[0]) + Math.PI / 2); goal.zone = Z; }
+  }
   const ez = cz(L.entry.y), ex = -CELL * 3;
   // dekor
   for (const d of L.deco) { const dx2 = cx(d.x) + (rnd() - 0.5) * 1.2, dz2 = cz(d.y) + (rnd() - 0.5) * 1.2; place(d.k, dx2, Math.max(0, field.height(dx2, dz2) - 0.03), dz2, rnd() * 6, ck(d.x, d.y), new THREE.Vector3(1, 1, 1)); }
@@ -98,7 +107,7 @@ export function buildWorld(scene, L, tier) {
   const lights = [];
   for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9a3a, 0, 22, 1.3); group.add(l); lights.push(l); }
 
-  return { group, meshes, torchPos, lights, flames, dust, gates, field, sun, hemi, amb, caveMat: cave.mat, entryWorld: new THREE.Vector3(field.entry[0] - 1.5, 0, field.entry[1]), tunnelEnd: ex };
+  return { group, meshes, torchPos, lights, flames, dust, gates, field, sun, hemi, amb, caveMat: cave.mat, entryWorld: new THREE.Vector3(field.entry[0], 0, field.entry[1]), tunnelEnd: ex, colliders, goal, themes: [thIn, thOut], THEMES };
 }
 
 // gerçekçi duvar meşalesi: demir kelepçe + duvardan dışa eğik ahşap sap (örneklenmiş)

@@ -64,3 +64,9 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
 - `kroki.js`: kapı kareleri ve kırmızı çarpı kalktı. Girişte yeşil, doğru çıkışta kırmızı ok; `m.path` ile doğru yol boyunca ayak izleri (kullanıcı istedi: "yolu göstersin").
 - Kontroller (main.js `bindControls`, style.css): sol altta her zaman görünen yön kolu; kolu halkanın üstüne itip bırakınca koşu kilitlenir. Kamera çevirme tuşları ⟲ ⟳ (`input.turn`). Tuşlar küçük ve yarı saydam, silah yuvaları alt ortada.
 - Açılış: `game.introT` 2,8 sn; kamera karakterin önünde hafif yanda, sonra omuz arkasına süzülür; hareket edince kısalır.
+
+## v0.7.0 — mağara dışında 50 m'lik alanlar, eski harita krokisi, tam mini harita (31 Aralık 2026)
+- `cave.js`: `OUT_LEN = 50`. `field.zones`: giriş ve doğru çıkış için açık hava vadisi (kaya yüzündeki ağızdan dışarı ~50 m, ağızda daralan huni), sahte çıkışlar için küçük daire. `outside()` artık yalnız bu alanlarda 1; tünelin kendisi tavanlı. Alan çevresinde yamaçlar yumuşak.
+- `outdoor.js`: temalar (orman, karanlık orman, harabe, bataklık, kanyon, çöl, mezarlık, volkanik). `themesFor(kademe, bölüm)`: giriş kademeye göre, çıkış bölüme göre farklı. Süsler InstancedMesh; ağaç/sütun/kaya için daire çarpışma (`world.colliders`). Mağara ağzına kaya kemer. Doğru çıkıştaki varış yeri: sancak ve ateş (`buildGoal`); oraya varınca bölüm biter (`game.updateGoal`), botlar da oraya koşar.
+- `game.updateOutdoor`: bulunulan alanın göğü, sisi, güneşi; uzaktaki alan grubu gizlenir; kamera görüş mesafesi mağarada 85 m.
+- `kroki.js`: yazı yok; yırtık ve yanık kenarlı parşömen, mürekkep oklar, pusula gülü. `drawMini`: labirentin tamamı; oyuncu mavi ok, yaratıklar kırmızı, insan düşmanlar turuncu, bölüm bekçisi mor, rakipler yeşil/sarı nokta.

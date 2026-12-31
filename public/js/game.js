@@ -5,6 +5,7 @@ import { CELL, HEROES, WEAPONS, CREATURES, TIERS, ITEMS, MERCHANT_STOCK } from '
 import { buildWorld, collide, collideField, los, cx, cz } from './world.js';
 import { N, E, S, W, DIRS } from './maze.js';
 import { Audio } from './audio.js';
+import { OUT_LEN } from './cave.js';
 
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 const WMAP_G = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
@@ -175,7 +176,7 @@ export class Game {
     this.updateItems(dt);
     this.updateTraps(dt);
     this.updateFx(dt);
-    this.updateGates(dt);
+    this.updateGates(dt); this.updateGoal(dt);
     this.updateCamera(dt, inp);
     this.updateLights();
     this.updateOutdoor(dt);
@@ -183,7 +184,12 @@ export class Game {
   }
   render() { this.world.flames.material.uniforms.t.value = this.time; if (this.world.dust) { this.world.dust.material.uniforms.t.value = this.time; this.world.dust.material.uniforms.c.value.copy(this.pl.pos); } this.r.render(this.scene, this.camera); }
 
-  col(pos, r) { collideField(this.world.field, pos, r); this.clampTunnel(pos); }
+  col(pos, r) {
+    collideField(this.world.field, pos, r);
+    // açık havadaki ağaç, sütun, kaya: daire çarpışma
+    const C = this.world.colliders; if (C && C.length && this.world.field.outside(pos.x, pos.z) > 0.01) for (const c of C) { const dx = pos.x - c[0], dz = pos.z - c[1], rr = c[2] + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), k = (rr - d) / d; pos.x += dx * k; pos.z += dz * k; } }
+    this.clampTunnel(pos);
+  }
   cellOf(pos) { return [Math.floor(pos.x / CELL), Math.floor(pos.z / CELL)]; }
   extraOpen = (x, y, d) => {
     // giriş ve çıkış açıklıkları (çıkışlar kapalı tutulur; doğru çıkış zafer anında tetiklenir)
@@ -267,8 +273,8 @@ export class Game {
   clampTunnel(pos) {
     // giriş tüneli: labirent dışında sadece tünel koridoru
     // dış sınır: girişteki açıklık ve çıkış ağızları açık; kaya zaten çarpışmayla tutar
-    const mw = this.m.w * CELL, mh = this.m.h * CELL, mg = CELL * 2.2;
-    pos.x = Math.max(-CELL * 2.5, Math.min(mw + mg, pos.x)); pos.z = Math.max(-mg, Math.min(mh + mg, pos.z));
+    const mw = this.m.w * CELL, mh = this.m.h * CELL, mg = CELL * 2.2 + OUT_LEN + 14;
+    pos.x = Math.max(-CELL * 2.6 - OUT_LEN - 14, Math.min(mw + mg, pos.x)); pos.z = Math.max(-mg, Math.min(mh + mg, pos.z));
   }
 
   autoAim(range = 9) {
@@ -548,9 +554,10 @@ export class Game {
         let tgt;
         if (b.ri < b.route.length) { const [x, y] = b.route[b.ri]; tgt = tmpV2.set(cx(x), 0, cz(y)); }
         if (b.pos.x < 0) tgt = tmpV2.set(cx(0), 0, cz(this.L.entry.y));
+        if (!tgt && this.world.goal) { const w = this.world.goal.group.position; if (Math.hypot(w.x - b.pos.x, w.z - b.pos.z) > 4) tgt = tmpV2.set(w.x, 0, w.z); }
         if (tgt) {
           const dx = tgt.x - b.pos.x, dz = tgt.z - b.pos.z, d = Math.hypot(dx, dz);
-          if (d < 0.5 && b.pos.x >= 0) b.ri++;
+          if (d < 0.5 && b.pos.x >= 0 && b.ri < b.route.length) b.ri++;
           else { b.pos.x += dx / d * b.speed * dt; b.pos.z += dz / d * b.speed * dt; b.rot = lerpAng(b.rot, Math.atan2(dx, dz), dt * 10); }
           if (!b.rig.busy()) b.rig.play('Running_A', 0.2, b.speed / 4.6);
         } else this.botFinish(b);
@@ -627,9 +634,17 @@ export class Game {
       if (t < 1.5 || side > CELL * 0.8) { if (t < -3) g.warned = false; continue; }
       if (g.e.real) {
         if (this.boss && this.boss.alive) { if (!g.warned) { g.warned = true; this.cb.toast?.(`Çıkışı ${this.boss.name} koruyor! Önce onu yen.`); Audio.play('locked'); } this.pushBack(p, g, 2.5); }
-        else if (!this.over && t > 3.5) this.win(g);
+        else if (!this.over && !this.world.goal && t > 3.5) this.win(g);
       } else if (g.cd <= 0) { g.cd = 3.5; this.hazard(g); }
     }
+  }
+  // doğru çıkıştan sonraki açık havada varış yeri (sancak ve ateş)
+  updateGoal(dt) {
+    const G = this.world.goal; if (!G) return; const p = this.pl;
+    G.fire.intensity = 15 + Math.sin(this.time * 17) * 2 + Math.sin(this.time * 7.3) * 2;
+    const pos = G.flag.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + 0.8; pos.setZ(i, Math.sin(this.time * 5 + x * 3) * 0.12 * x); } pos.needsUpdate = true;
+    if (!p.alive || this.over || (this.boss && this.boss.alive)) return;
+    const w = G.group.position; if (Math.hypot(p.pos.x - w.x, p.pos.z - w.z) < 5) { const g = this.world.gates.find(q => q.e.real); this.win(g); }
   }
   pushBack(p, g, d) { p.pos.x -= g.out.x * d * 0.2; p.pos.z -= g.out.z * d * 0.2; }
   // yanlış çıkış: dışarıda bir tehlike bekler
@@ -769,10 +784,15 @@ export class Game {
     const f = this.world.field; if (!f?.outside) return;
     const c = this.camera.position; const o = f.outside(c.x, c.z);
     this._out = (this._out ?? o) + (o - (this._out ?? o)) * Math.min(1, dt * 2.5); const k = this._out;
-    if (!this._fogIn) { this._fogIn = new THREE.Color(this.tier.fog); this._fogOut = new THREE.Color(0x9db0c6); }
+    if (!this._fogIn) { this._fogIn = new THREE.Color(this.tier.fog); this._fogOut = new THREE.Color(0x9db0c6); this._skyT = new THREE.Color(); }
+    // hangi açık hava alanındayız: o alanın göğü, sisi ve güneşi
+    let th = null, best = 1e9; for (const Z of f.zones || []) { if (Z.r || !Z.theme) continue; const d = f.zoneSdf(Z, c.x, c.z); if (Z.group) Z.group.visible = d < 42; if (d < best) { best = d; th = this.world.THEMES[Z.theme]; } }
+    if (th) { this._skyT.setHex(th.sky); this._fogOut.lerp(this._skyT, Math.min(1, dt * 2)); this._fogD = (this._fogD ?? th.fog) + (th.fog - (this._fogD ?? th.fog)) * Math.min(1, dt * 2); this._sunK = th.sun; }
     this.scene.fog.color.copy(this._fogIn).lerp(this._fogOut, k); this.scene.background.copy(this.scene.fog.color);
-    this.scene.fog.density = 0.028 - 0.016 * k;
-    this.world.sun.intensity = 2.6 * k; this.world.hemi.intensity = 1.5 + 1.6 * k; this.world.amb.intensity = 0.7 + 0.4 * k;
+    this.scene.fog.density = 0.028 + ((this._fogD ?? 0.012) - 0.028) * k;
+    // görüş mesafesi: mağarada sis zaten 60 m'de kapatır, uzak parçaları hiç çizme
+    const far = 85 + 150 * k; if (Math.abs(this.camera.far - far) > 6) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
+    this.world.sun.intensity = (this._sunK ?? 2.6) * k; this.world.hemi.intensity = 1.5 + 1.6 * k; this.world.amb.intensity = 0.7 + 0.4 * k;
   }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   dispose() {

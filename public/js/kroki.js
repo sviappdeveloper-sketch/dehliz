@@ -9,19 +9,28 @@ export function drawKroki(canvas, L, opts = {}) {
   const W_ = Math.round(cs * (m.w + 0.8) + pad * 2), H_ = cs * m.h + pad * 2;
   canvas.width = W_; canvas.height = H_;
   const x = canvas.getContext('2d');
-  // parşömen zemini
-  const g = x.createRadialGradient(W_ / 2, H_ / 2, 40, W_ / 2, H_ / 2, Math.max(W_, H_) * 0.7);
-  g.addColorStop(0, '#f1dfb3'); g.addColorStop(0.7, '#dcc08a'); g.addColorStop(1, '#a8834e');
-  x.fillStyle = g; x.fillRect(0, 0, W_, H_);
-  // lekeler
+  // eski harita: yırtık kenarlı, kenarları yanık, lekeli parşömen
   const rnd = mulberry(L.P.seed + 5);
-  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(120,80,30,${0.03 + rnd() * 0.05})`; x.beginPath(); x.arc(rnd() * W_, rnd() * H_, 10 + rnd() * 60, 0, 7); x.fill(); }
-  x.strokeStyle = 'rgba(90,55,20,.55)'; x.lineWidth = 6; x.strokeRect(10, 10, W_ - 20, H_ - 20);
+  const edge = []; const step = 18, j = (a) => (rnd() - 0.5) * a;
+  for (let px = 8; px < W_ - 8; px += step) edge.push([px, 8 + j(10)]);
+  for (let py = 8; py < H_ - 8; py += step) edge.push([W_ - 8 + j(10), py]);
+  for (let px = W_ - 8; px > 8; px -= step) edge.push([px, H_ - 8 + j(10)]);
+  for (let py = H_ - 8; py > 8; py -= step) edge.push([8 + j(10), py]);
+  x.save(); x.beginPath(); edge.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.clip();
+  const g = x.createRadialGradient(W_ / 2, H_ / 2, 40, W_ / 2, H_ / 2, Math.max(W_, H_) * 0.72);
+  g.addColorStop(0, '#e9d3a0'); g.addColorStop(0.6, '#d3b27a'); g.addColorStop(0.9, '#a97f48'); g.addColorStop(1, '#6e4a22');
+  x.fillStyle = g; x.fillRect(0, 0, W_, H_);
+  for (let i = 0; i < 46; i++) { x.fillStyle = `rgba(110,70,25,${0.03 + rnd() * 0.06})`; x.beginPath(); x.arc(rnd() * W_, rnd() * H_, 8 + rnd() * 70, 0, 7); x.fill(); }
+  for (let i = 0; i < 3; i++) { const cx = rnd() * W_, cy = rnd() * H_, r = 30 + rnd() * 50; x.strokeStyle = `rgba(100,60,20,${0.12 + rnd() * 0.1})`; x.lineWidth = 3 + rnd() * 4; x.beginPath(); x.arc(cx, cy, r, rnd() * 6, rnd() * 6 + 4.5); x.stroke(); }
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(60,35,10,${rnd() * 0.08})`; x.fillRect(rnd() * W_, rnd() * H_, 1 + rnd() * 2, 1 + rnd() * 2); }
+  // yanık kenar
+  x.lineJoin = 'round'; for (let w = 26; w > 0; w -= 6) { x.strokeStyle = `rgba(55,30,8,${0.09 + (26 - w) * 0.012})`; x.lineWidth = w; x.beginPath(); edge.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.stroke(); }
+  x.restore();
   const ox = pad + cs * 0.8, oy = pad;
   // izlenen yol (opsiyonel)
   if (opts.explored) { x.fillStyle = 'rgba(255,240,200,.55)'; for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) if (opts.explored[m.idx(xx, yy)]) x.fillRect(ox + xx * cs, oy + yy * cs, cs, cs); }
   // duvarlar: mürekkep
-  x.strokeStyle = '#3b230e'; x.lineCap = 'round'; x.lineWidth = Math.max(2, cs * 0.16);
+  x.strokeStyle = 'rgba(52,30,10,.88)'; x.lineCap = 'round'; x.lineWidth = Math.max(2, cs * 0.15);
   const isEntry = (xx, yy, d) => xx === L.entry.x && yy === L.entry.y && d === L.entry.d;
   const exitAt = (xx, yy, d) => L.exits.find(e => e.x === xx && e.y === yy && e.d === d);
   x.beginPath();
@@ -54,32 +63,38 @@ export function drawKroki(canvas, L, opts = {}) {
     }
   }
   // giriş oku: dışarıdan içeri
-  { const [mx, my, dx, dy] = mouth(L.entry, 1.25); arrow(x, mx - dx * cs * 0.55, my - dy * cs * 0.55, -dx, -dy, cs * 1.05, '#2f9a3c', '#0f4a17');
-    label(x, 'GİRİŞ', mx - dx * cs * 0.1 + (dy ? cs * 1.2 : 0), my - dy * cs * 0.1 + (dx ? -cs * 0.85 : 0), cs, '#1f6a25'); }
+  { const [mx, my, dx, dy] = mouth(L.entry, 1.3); arrow(x, mx - dx * cs * 0.6, my - dy * cs * 0.6, -dx, -dy, cs * 1.1, '#24502a', rnd); }
   // çıkış oku: içeriden dışarı (diğer açıklıklar işaretsiz: oradan çıkmak tehlikeli)
-  if (real) { const [mx, my, dx, dy] = mouth(real, 0.5); arrow(x, mx, my, dx, dy, cs * 1.05, '#e0402a', '#6a0f06');
-    label(x, 'ÇIKIŞ', mx + dx * cs * 0.6 + (dy ? cs * 1.25 : 0), my + dy * cs * 0.6 + (dx ? -cs * 0.85 : 0), cs, '#a3120a'); }
+  if (real) { const [mx, my, dx, dy] = mouth(real, 0.45); arrow(x, mx, my, dx, dy, cs * 1.1, '#7a1a0e', rnd); }
   if (L.boss) emoji(x, '💀', ox + L.boss.x * cs + cs / 2, oy + L.boss.y * cs + cs / 2, cs * 0.7);
   // oyuncu (harita parşömeni)
   if (opts.player) { const p = opts.player; x.fillStyle = '#1550c8'; x.beginPath(); x.arc(ox + p.x / CELL * cs, oy + p.z / CELL * cs, cs * 0.22, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); }
   // pusula
-  x.fillStyle = 'rgba(60,35,12,.8)'; x.font = `900 ${Math.round(cs * 0.6 + 8)}px Rubik,sans-serif`; x.textAlign = 'right'; x.font = `900 ${Math.round(cs * 0.4 + 7)}px Rubik,sans-serif`; x.fillText('K ↑', W_ - 10, Math.round(cs * 0.4 + 10));
+  compass(x, W_ - pad * 0.62, pad * 0.62, pad * 0.48);
   return { cs, ox, oy };
 }
 function label(x, t, px, py, cs, col) { x.font = `900 ${Math.max(12, Math.round(cs * 0.5))}px Rubik,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   { const w = x.measureText(t).width / 2 + 6, h = Math.max(12, cs * 0.5) / 2 + 4, W = x.canvas.width / (x.getTransform().a || 1), H = x.canvas.height / (x.getTransform().d || 1); px = Math.max(w, Math.min(W - w, px)); py = Math.max(h, Math.min(H - h, py)); } x.lineWidth = 4; x.strokeStyle = 'rgba(241,223,179,.9)'; x.strokeText(t, px, py); x.fillStyle = col; x.fillText(t, px, py); }
-// kalın, gölgeli ok: (px,py) kuyruk, (dx,dy) yön
-function arrow(x, px, py, dx, dy, len, fill, edge) {
-  const a = Math.atan2(dy, dx); x.save(); x.translate(px, py); x.rotate(a);
-  x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = len * 0.12; x.shadowOffsetY = len * 0.04;
-  const w = len * 0.17, hw = len * 0.4, hl = len * 0.42;
-  x.beginPath(); x.moveTo(0, -w); x.lineTo(len - hl, -w); x.lineTo(len - hl, -hw); x.lineTo(len, 0); x.lineTo(len - hl, hw); x.lineTo(len - hl, w); x.lineTo(0, w); x.closePath();
-  const g = x.createLinearGradient(0, -hw, 0, hw); g.addColorStop(0, fill); g.addColorStop(1, edge); x.fillStyle = g; x.fill();
-  x.shadowColor = 'transparent'; x.lineWidth = Math.max(2, len * 0.05); x.strokeStyle = edge; x.lineJoin = 'round'; x.stroke(); x.restore();
+// eski harita oku: mürekkeple elle çizilmiş gövde, tüylü kuyruk, dolu uç
+function arrow(x, px, py, dx, dy, len, ink, rnd) {
+  const a = Math.atan2(dy, dx); x.save(); x.translate(px, py); x.rotate(a); x.strokeStyle = ink; x.fillStyle = ink; x.lineCap = 'round'; x.lineJoin = 'round';
+  const wob = () => (rnd() - 0.5) * len * 0.03;
+  x.lineWidth = Math.max(3, len * 0.09); x.beginPath(); x.moveTo(len * 0.08, wob()); x.quadraticCurveTo(len * 0.45, len * 0.05 + wob(), len * 0.7, wob()); x.stroke();
+  x.beginPath(); x.moveTo(len, 0); x.lineTo(len * 0.62, -len * 0.26); x.quadraticCurveTo(len * 0.7, 0, len * 0.62, len * 0.26); x.closePath(); x.fill();
+  x.lineWidth = Math.max(1.5, len * 0.035); for (let i = 0; i < 3; i++) { const t = len * (0.06 + i * 0.09); x.beginPath(); x.moveTo(t, 0); x.lineTo(t - len * 0.12, -len * 0.16); x.moveTo(t, 0); x.lineTo(t - len * 0.12, len * 0.16); x.stroke(); }
+  x.restore();
+}
+// pusula gülü (kuzey kolu koyu)
+function compass(x, cx, cy, r) {
+  x.save(); x.translate(cx, cy); x.strokeStyle = 'rgba(50,28,8,.8)'; x.lineWidth = 1.5;
+  x.beginPath(); x.arc(0, 0, r * 0.78, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, r * 0.62, 0, 7); x.stroke();
+  for (let i = 0; i < 8; i++) { const L = i % 2 ? r * 0.55 : r, w = i % 2 ? r * 0.1 : r * 0.16; x.save(); x.rotate(i * Math.PI / 4);
+    x.fillStyle = i === 0 ? 'rgba(90,20,10,.85)' : i % 2 ? 'rgba(70,45,20,.55)' : 'rgba(50,28,8,.75)'; x.beginPath(); x.moveTo(0, -L); x.lineTo(w, 0); x.lineTo(0, w * 0.6); x.lineTo(-w, 0); x.closePath(); x.fill(); x.restore(); }
+  x.restore();
 }
 // tek ayak izi: taban, topuk ve parmaklar
 function foot(x, px, py, a, cs, side) {
-  x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = 'rgba(58,30,10,.82)'; const L = cs * 0.21, W = cs * 0.075;
+  x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = 'rgba(70,38,12,.7)'; const L = cs * 0.21, W = cs * 0.075;
   x.beginPath(); x.ellipse(L * 0.15, 0, L * 0.42, W, 0, 0, 7); x.fill();
   x.beginPath(); x.ellipse(-L * 0.42, 0, L * 0.2, W * 0.85, 0, 0, 7); x.fill();
   for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(L * 0.62, (i - 1.5) * W * 0.5 * side, W * 0.24, 0, 7); x.fill(); }
@@ -90,22 +105,36 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 
 // mini harita: sadece keşfedilen yerler, oyuncu ortada
 export function drawMini(canvas, game) {
+  // labirentin tamamı: duvarlar bir kez çizilir; üstüne oyuncu, yaratıklar ve rakipler noktalar hâlinde
   const x = canvas.getContext('2d'); const W_ = canvas.width, H_ = canvas.height; const m = game.m;
-  x.clearRect(0, 0, W_, H_);
-  const cs = 13; const p = game.pl.pos; const cxp = W_ / 2 - p.x / 4 * cs, cyp = H_ / 2 - p.z / 4 * cs;
-  x.save(); x.beginPath(); x.roundRect(0, 0, W_, H_, 10); x.clip();
-  x.fillStyle = 'rgba(255,220,160,.16)';
-  for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) if (game.explored[m.idx(xx, yy)]) x.fillRect(cxp + xx * cs, cyp + yy * cs, cs, cs);
-  x.strokeStyle = 'rgba(255,214,150,.85)'; x.lineWidth = 2; x.beginPath();
-  for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) {
-    if (!game.explored[m.idx(xx, yy)]) continue; const px = cxp + xx * cs, py = cyp + yy * cs;
-    if (m.wall(xx, yy, N)) { x.moveTo(px, py); x.lineTo(px + cs, py); } if (m.wall(xx, yy, W)) { x.moveTo(px, py); x.lineTo(px, py + cs); }
-    if (m.wall(xx, yy, E)) { x.moveTo(px + cs, py); x.lineTo(px + cs, py + cs); } if (m.wall(xx, yy, S)) { x.moveTo(px, py + cs); x.lineTo(px + cs, py + cs); }
+  const k = (Math.min(W_, H_) - 14) / (Math.max(m.w, m.h) * CELL), ox = (W_ - m.w * CELL * k) / 2, oy = (H_ - m.h * CELL * k) / 2;
+  const P = (wx, wz) => [Math.max(3, Math.min(W_ - 3, ox + wx * k)), Math.max(3, Math.min(H_ - 3, oy + wz * k))];
+  if (!game._miniBg || game._miniBg.width !== W_) {
+    const bg = document.createElement('canvas'); bg.width = W_; bg.height = H_; const b = bg.getContext('2d'); const cs = CELL * k;
+    b.strokeStyle = 'rgba(255,214,150,.85)'; b.lineWidth = Math.max(1.2, cs * 0.14); b.lineCap = 'round'; b.beginPath();
+    const isEntry = (xx, yy, d) => xx === game.L.entry.x && yy === game.L.entry.y && d === game.L.entry.d;
+    const isExit = (xx, yy, d) => game.L.exits.some(e => e.x === xx && e.y === yy && e.d === d);
+    for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) {
+      const px = ox + xx * cs, py = oy + yy * cs;
+      if (m.wall(xx, yy, N) && !isEntry(xx, yy, N) && !isExit(xx, yy, N)) { b.moveTo(px, py); b.lineTo(px + cs, py); }
+      if (m.wall(xx, yy, W) && !isEntry(xx, yy, W) && !isExit(xx, yy, W)) { b.moveTo(px, py); b.lineTo(px, py + cs); }
+      if (xx === m.w - 1 && m.wall(xx, yy, E) && !isExit(xx, yy, E)) { b.moveTo(px + cs, py); b.lineTo(px + cs, py + cs); }
+      if (yy === m.h - 1 && m.wall(xx, yy, S) && !isExit(xx, yy, S)) { b.moveTo(px, py + cs); b.lineTo(px + cs, py + cs); }
+    }
+    b.stroke();
+    // doğru çıkış: küçük kırmızı ok
+    const re = game.L.exits.find(e => e.real);
+    if (re) { const dx = re.d === E ? 1 : re.d === W ? -1 : 0, dy = re.d === S ? 1 : re.d === N ? -1 : 0; const cx = ox + (re.x + 0.5 + dx * 0.5) * cs, cy = oy + (re.y + 0.5 + dy * 0.5) * cs;
+      b.save(); b.translate(cx, cy); b.rotate(Math.atan2(dy, dx)); b.fillStyle = '#ff4a3a'; b.beginPath(); b.moveTo(cs * 0.55, 0); b.lineTo(-cs * 0.1, -cs * 0.35); b.lineTo(-cs * 0.1, cs * 0.35); b.closePath(); b.fill(); b.restore(); }
+    game._miniBg = bg;
   }
-  x.stroke();
-  for (const mc of game.merchants) { const gx = Math.floor(mc.pos.x / CELL), gy = Math.floor(mc.pos.z / CELL); if (game.explored[m.idx(gx, gy)]) { x.font = '11px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🛒', cxp + mc.pos.x / CELL * cs, cyp + mc.pos.z / CELL * cs); } }
-  for (const b of game.bots) if (b.alive && !b.finished) { x.fillStyle = b.team === 'A' ? '#7fffa0' : '#ff8a7a'; x.beginPath(); x.arc(cxp + b.pos.x / 4 * cs, cyp + b.pos.z / 4 * cs, 3, 0, 7); x.fill(); }
-  // oyuncu oku
-  x.translate(W_ / 2, H_ / 2); x.rotate(-game.pl.rot + Math.PI); x.fillStyle = '#ffb63b'; x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(0, 2); x.lineTo(-5, 5); x.closePath(); x.fill();
-  x.restore();
+  x.clearRect(0, 0, W_, H_); x.drawImage(game._miniBg, 0, 0);
+  const dot = (wx, wz, r, col) => { const [px, py] = P(wx, wz); x.fillStyle = col; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); x.lineWidth = 1; x.strokeStyle = 'rgba(0,0,0,.6)'; x.stroke(); };
+  // yaratıklar ve düşmanlar: kırmızı; insan düşmanlar turuncu; bölüm bekçisi mor ve büyük
+  for (const mb of game.mobs) { if (!mb.alive || !mb.mesh.visible) continue; if (mb.boss) dot(mb.pos.x, mb.pos.z, 4.2, '#c45bff'); else dot(mb.pos.x, mb.pos.z, 2.4, mb.d.model.startsWith('skel') ? '#ff9a2a' : '#ff3b30'); }
+  for (const b of game.bots) if (b.alive && !b.finished) dot(b.pos.x, b.pos.z, 3, b.team === 'A' ? '#7fffa0' : '#ffe14a');
+  // oyuncu: mavi-beyaz ok
+  const [px, py] = P(game.pl.pos.x, game.pl.pos.z);
+  x.save(); x.translate(px, py); x.rotate(-game.pl.rot + Math.PI); x.fillStyle = '#4fd2ff'; x.strokeStyle = '#fff'; x.lineWidth = 1.5;
+  x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(0, 2); x.lineTo(-5, 5); x.closePath(); x.fill(); x.stroke(); x.restore();
 }

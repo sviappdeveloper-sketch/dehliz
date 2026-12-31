@@ -232,7 +232,7 @@ function start(cfg) {
   state = 'kroki'; view = 'menu';
   const s = screen(`<div id="kroki"><canvas id="krokiCanvas"></canvas><div class="kside">
       <h2 style="margin:0">${cfg.mode === 'adventure' ? 'Bölüm ' + P.n : cfg.mode === 'race' ? 'Rekabet' : 'Takım Yarışı'}</h2>
-      <div class="sub" style="margin:0">Krokiyi ezberle! İçeride harita yok. <b style="color:#9ff08f">Yeşil ok</b> giriş, <b style="color:#ff8a7a">kırmızı ok</b> doğru çıkış. Ayak izleri yolu gösterir; diğer çıkışlar tehlikeli.</div>
+      <div class="sub" style="margin:0">Krokiyi ezberle! Yanlış ağızdan çıkan tehlikeyle karşılaşır.</div>
       <div class="countdown" id="cd">${P.memorize}</div>
       <button class="btn" id="go">Başla ▶</button>
       <button class="btn sec small" id="back">Vazgeç</button></div></div>`, 'dim');

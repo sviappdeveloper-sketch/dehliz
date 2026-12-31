@@ -4,6 +4,7 @@ import { CELL } from './data.js';
 import { N, E, S, W } from './maze.js';
 
 export const TEX = {};
+export const OUT_LEN = 50;
 const TEX_FILES = { rockCol: 'rock_col', rockNor: 'rock_nor', groundCol: 'ground_col', groundNor: 'ground_nor', woodCol: 'wood_col', woodNor: 'wood_nor', barkCol: 'bark_col', barkNor: 'bark_nor', metalCol: 'metal_col', metalNor: 'metal_nor', rustCol: 'rust_col' };
 export async function loadCaveTextures(renderer) {
   const ld = new THREE.TextureLoader();
@@ -60,19 +61,39 @@ export function makeCaveField(L) {
   }
   const special = [];
   const ez = c(L.entry.y);
-  // giriş: dışarıdaki açıklıktan mağara ağzına
-  special.push([c(0), ez, -CELL * 1.7, ez]);
-  const ENTRY = [-CELL * 1.85, ez];
-  // çıkışlar: kapı yok; tünel labirent sınırından dışarı, gün ışığına açılır
+  const W_ = m.w * CELL, H_ = m.h * CELL;
+  // açık hava alanları: girişten önce ve doğru çıkıştan sonra ~50 m'lik vadi (orman, harabe, bataklık...)
+  // her alan: a (mağara ağzı, kaya yüzü), u (dışa doğru birim yön), len, hw (yarı genişlik)
+  const zones = [];
+  const MOUTH = CELL * 2.6;
+  special.push([c(0), ez, -MOUTH - 2, ez]);
+  zones.push({ kind: 'entry', a: [-MOUTH, ez], u: [-1, 0], len: OUT_LEN, hw: 12 });
   const EX = [];
   for (const e of L.exits) {
     const ox = e.d === E ? 1 : e.d === W ? -1 : 0, oz = e.d === S ? 1 : e.d === N ? -1 : 0;
-    special.push([c(e.x), c(e.y), c(e.x) + ox * CELL * 1.55, c(e.y) + oz * CELL * 1.55]);
-    EX.push([c(e.x) + ox * CELL * 1.6, c(e.y) + oz * CELL * 1.6]);
+    if (e.real) {
+      // doğru çıkış: tünel kaya yüzüne kadar uzar, ardından açık hava vadisi
+      const bx = ox > 0 ? W_ + CELL * 2 : ox < 0 ? -MOUTH : c(e.x), bz = oz > 0 ? H_ + CELL * 2 : oz < 0 ? -CELL * 2 : c(e.y);
+      special.push([c(e.x), c(e.y), bx + ox * 2, bz + oz * 2]);
+      zones.push({ kind: 'exit', a: [bx, bz], u: [ox, oz], len: OUT_LEN, hw: 12 });
+      EX.push([bx + ox * OUT_LEN * 0.82, bz + oz * OUT_LEN * 0.82]);
+    } else {
+      special.push([c(e.x), c(e.y), c(e.x) + ox * CELL * 1.55, c(e.y) + oz * CELL * 1.55]);
+      const q = [c(e.x) + ox * CELL * 1.6, c(e.y) + oz * CELL * 1.6];
+      zones.push({ kind: 'hazard', a: q, r: 2.2 }); EX.push(q);
+    }
   }
-  const W_ = m.w * CELL, H_ = m.h * CELL;
-  // dışarısı: labirent dikdörtgeninin dışına ne kadar çıkıldığı (0 içeride, 1 açık hava)
-  function outside(x, z) { const ox = Math.max(-x, x - W_, 0), oz = Math.max(-z, z - H_, 0); const o = Math.max(ox, oz); return Math.min(1, Math.max(0, (o - CELL * 0.45) / (CELL * 0.5))); }
+  // alan içinde negatif; ağza yakın yerde huni gibi daralır, kenarlar dalgalı
+  function zoneSdf(Z, x, z) {
+    if (Z.r) return Math.hypot(x - Z.a[0], z - Z.a[1]) - Z.r;
+    const dx = x - Z.a[0], dz = z - Z.a[1]; const t = dx * Z.u[0] + dz * Z.u[1], q = Math.abs(-dx * Z.u[1] + dz * Z.u[0]);
+    const k = Math.min(1, Math.max(0, t / 9)), hw = 3.4 + (Z.hw - 3.4) * k * k * (3 - 2 * k) + NZ.fbm(x * 0.05 + 3, z * 0.05 - 9, 2) * 3 * k;
+    return Math.max(-t - 1.5, t - Z.len, q - hw);
+  }
+  function zoneMin(x, z, big) { let d = 1e9; for (const Z of zones) if (!big || !Z.r) d = Math.min(d, zoneSdf(Z, x, z)); return d; }
+  const ENTRY = [-MOUTH - OUT_LEN + 6, ez];
+  // dışarısı: yalnız açık hava alanlarında 1 (tünelin içi tavanlı kalır)
+  function outside(x, z) { return Math.min(1, Math.max(0, (-zoneMin(x, z) + 0.6) / 2.6)); }
   // iskelete uzaklık eksi yarıçap (negatif: yol)
   function sdf(x, z) {
     const wx = x + NZ.fbm(x * 0.06, z * 0.06, 2) * 0.45, wz = z + NZ.fbm(z * 0.06 + 31, x * 0.06 - 7, 2) * 0.45;
@@ -83,23 +104,22 @@ export function makeCaveField(L) {
       for (const s of a) { const d = segDist(wx, wz, s[0], s[1], s[2], s[3]); if (d < best) best = d; }
     }
     let sp = 1e9; for (const s of special) { const d = segDist(wx, wz, s[0], s[1], s[2], s[3]); if (d < sp) sp = d; }
-    // açık havada geniş bir düzlük (giriş) ve çıkış ağızlarında genişleyen vadi
-    sp = Math.min(sp, Math.hypot(wx - ENTRY[0], wz - ENTRY[1]) - 4.2);
-    for (const q of EX) sp = Math.min(sp, Math.hypot(wx - q[0], wz - q[1]) - 2.2);
-    if (sp - 0.6 * outside(x, z) < best) best = sp - 0.6 * outside(x, z);
+    if (sp < best) best = sp;
     const jx = Math.min(m.w - 1, Math.max(0, gx)), jy = Math.min(m.h - 1, Math.max(0, gy));
     const jn = m.inside(gx, gy) ? junction[jy * m.w + jx] : 0;
     const r = Math.max(2.3, Math.min(3.6, 2.75 + NZ.fbm(x * 0.12 + 5, z * 0.12, 3) * 0.7 + jn * 0.75));
-    return best - r;
+    return Math.min(best - r, zoneMin(wx, wz));
   }
   // yükseklik: zemin hafif engebeli, duvar doğal kaya gibi yükselir, tepe dalgalı
   function height(x, z) {
     const d = sdf(x, z);
     const fine = NZ.fbm(x * 0.9, z * 0.9, 3), mid = NZ.fbm(x * 0.35 - 11, z * 0.35 + 3, 3);
     if (d <= 0) return 0.07 * fine + 0.06 * mid + Math.max(-0.2, d * 0.03);
-    const t = Math.min(1, d / 2.6);
+    // açık hava alanlarının çevresi: daha yumuşak yamaçlar ve tepeler
+    const near = Math.min(1, Math.max(0, 1 - zoneMin(x, z, true) / 14));
+    const t = Math.min(1, d / (2.6 + 7 * near));
     const prof = 1 - Math.pow(1 - t, 2.4); // dibe yakın dik, yukarıda kubbe
-    const top = WALL_TOP + mid * 1.2 + NZ.fbm(x * 0.13, z * 0.13, 2) * 0.9;
+    const top = (WALL_TOP + mid * 1.2 + NZ.fbm(x * 0.13, z * 0.13, 2) * 0.9) * (1 + near * (NZ.fbm(x * 0.04, z * 0.04, 2) * 0.5 + 0.15));
     return prof * top + fine * 0.6 * Math.min(1, d * 1.2) + 0.06 * fine + Math.max(0, mid) * 0.5 * Math.min(1, d);
   }
   function wet(x, z) { return NZ.fbm(x * 0.11 + 40, z * 0.11 - 20, 3); }
@@ -111,7 +131,7 @@ export function makeCaveField(L) {
     if (d > 0) c -= Math.min(4.5, d * 1.6);
     return c;
   }
-  return { sdf, height, wet, ceil, outside, NZ, entry: ENTRY, exits: EX };
+  return { sdf, height, wet, ceil, outside, NZ, entry: ENTRY, exits: EX, zones, zoneSdf };
 }
 
 // ---------- triplanar kaya malzemesi ----------
