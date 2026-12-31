@@ -1,0 +1,34 @@
+# Dehliz — devir notu (başka bir oturum buradan devam edebilir)
+
+3D mağara labirenti macera oyunu. Kullanıcı: Seyfullah (Türkçe yaz). Her adımdan önce ne yapacağını söyle, onay al (bu iş için genel onay var; ücretli/mağaza/geri alınamaz adımlarda tekrar sor). Teslimde TEK doğrudan .apk linki ver.
+
+## Yapı
+- `public/` web oyunu (Three.js r160, ES modülleri, importmap). Android'de WebView `assets/www` içinden açar (WebViewAssetLoader, internet gerekmez).
+  - `js/data.js` kahramanlar, silahlar, eşyalar, yaratıklar, 10 kademe (TIERS) ve `levelParams(n)` (1..100 bölüm, kolaydan zora).
+  - `js/maze.js` tohumlu labirent (geri izleme + örgü), giriş batıda, 1 doğru + sahte çıkışlar, tüccar/sandık/kit/yiyecek/altın/tuzak/yaratık/boss yerleşimi.
+  - `js/world.js` KayKit zindan parçalarıyla 3D dünya (5x5 hücrelik parçalara bölünmüş InstancedMesh), meşaleler, kapılar, çarpışma (`collide`), görüş hattı (`los`).
+  - `js/assets.js` GLB yükleme (meshopt), `Rig` (karakter + animasyon + silah takma), yordamsal yaratıklar (yarasa, örümcek, balçık, hayalet, golem, solucan), `prop(name)`.
+  - `js/game.js` oyun döngüsü: oyuncu, savaş (yakın/menzilli/büyü/bomba), yaratık yapay zekâsı (dolaş/kovala/akış haritası), boss özel saldırıları, ganimet, tuzak, kapılar, rekabet/takım botları.
+  - `js/kroki.js` parşömen kroki ve mini harita. `js/main.js` ekranlar, HUD, dokunmatik kontroller. `js/audio.js` WebAudio ile üretilen sesler/müzik. `js/save.js` localStorage `dehliz-save-v1`.
+- `android/` WebView sarmalayıcı (paket `com.sviapp.dehliz`), test anahtarı `android/test-imza.keystore` (şifre dehliz-test, takma ad test) — sadece deneme APK'ları için, mağaza anahtarı DEĞİL.
+- `tools/modelleri-hazirla.mjs` KayKit GLB'lerini budar/sıkıştırır (gltf-transform + meshoptimizer). `tools/ikon.html` simge çizimi.
+
+## Derleme
+`main`'e push -> `.github/workflows/apk.yml` -> APK `test` ön sürümüne (Releases) ve `apk` dalına konur.
+Doğrudan link: https://github.com/sviappdeveloper-sketch/dehliz/releases/download/test/Dehliz.apk
+Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 31 Ara); gizli depolarda Actions fatura yüzünden durabiliyor.
+
+## Yerel deneme
+`cd public && python3 -m http.server 8765`, tarayıcıda `index.html#test=5` (5. bölüm doğrudan kroki). `window.__dbg()` oyun nesnesi. Bilgisayarda WASD, Boşluk saldırı, Shift koş, R kaç, 1-3 silah, F kit, G yiyecek, E tüccar, oklar kamera.
+
+## Varlıklar ve lisanslar
+- KayKit Adventurers / Skeletons / Dungeon Remastered — Kay Lousberg, CC0 (github.com/KayKit-Game-Assets). `public/assets/LICENSES.txt`.
+- three.js MIT (`public/lib/THREE-LICENSE.txt`), Rubik yazı tipi OFL.
+
+## Durum (31 Ara 2026)
+- v0.1.0: Macera 100 bölüm (tohumlu), kroki + ezber sayacı, 5 kahraman, 7 silah (3 seçilir), kit/yiyecek, tokluk/güç/can, tünel tüccarı, sandık, tuzak, sahte kapı pususu, her 10 bölümde boss, rekabet (3 bota karşı) ve takım (2v2 bot) çevrimdışı.
+## Sıradaki
+1. Telefonda deneme geri bildirimi, performans ayarı.
+2. ElevenLabs Pro ile müzik ve ses efektleri (kullanıcı izin verdi, 31 Ara) -> `public/sfx/` ve audio.js'de dosya çalma.
+3. Çevrimiçi rekabet/takım (telefonlar arası): ücretsiz seçenek, kart yok (kullanıcının diğer oyunlarındaki gibi).
+4. Mağaza: imzalı AAB, Play kaydı (kullanıcı onayıyla), depo mağaza öncesi gizlenecek.

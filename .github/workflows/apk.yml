@@ -1,0 +1,58 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['public/**', 'android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: apk, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Oyun kodunu denetle
+        run: for f in public/js/*.js; do cp "$f" /tmp/k.mjs; node --check /tmp/k.mjs || exit 1; done
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - name: Oyun dosyalarını uygulamanın içine kopyala
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp -r public/. android/app/src/main/assets/www/
+          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
+      - name: APK derle
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug 2>&1 | tee /tmp/derleme.log
+      - name: APK'yı yayınla (test sürümü + apk dalı)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/Dehliz.apk
+          gh release delete test --yes --cleanup-tag 2>/dev/null || true
+          gh release create test /tmp/Dehliz.apk --prerelease --title "Dehliz test (derleme ${GITHUB_RUN_NUMBER})" --notes "Kaynak: ${GITHUB_SHA}" --target "${GITHUB_SHA}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan apk
+          git rm -rf --quiet .
+          cp /tmp/Dehliz.apk .
+          echo "Derleme ${GITHUB_RUN_NUMBER}: ${GITHUB_SHA}" > SURUM.txt
+          git add Dehliz.apk SURUM.txt
+          git commit -m "APK ${GITHUB_SHA::7}"
+          git push -f origin apk
+      - name: Hata olursa derleme kaydını sakla
+        if: failure()
+        run: |
+          cp /tmp/derleme.log /tmp/kayit.log 2>/dev/null || echo "kayıt yok" > /tmp/kayit.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -f --orphan derleme-hatasi
+          git rm -rf --quiet . || true
+          tail -c 200000 /tmp/kayit.log > derleme.log
+          echo "${GITHUB_SHA}" > SURUM.txt
+          git add derleme.log SURUM.txt
+          git commit -m "Derleme hatası ${GITHUB_SHA::7}"
+          git push -f origin derleme-hatasi

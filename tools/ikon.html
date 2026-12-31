@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c" width="512" height="512"></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+// zemin: mağara karanlığı ve sıcak ışık
+let g=x.createRadialGradient(256,300,20,256,256,360);g.addColorStop(0,'#6a3510');g.addColorStop(.45,'#2a140a');g.addColorStop(1,'#0b0604');x.fillStyle=g;x.fillRect(0,0,512,512);
+// labirent halkaları
+x.lineCap='round';
+function ring(r,gaps,w,col){x.strokeStyle=col;x.lineWidth=w;let a=-Math.PI/2;const segs=gaps.length;for(let i=0;i<segs;i++){const s=a+gaps[i][0],e=a+gaps[i][1];x.beginPath();x.arc(256,256,r,s,e);x.stroke();}}
+ring(210,[[0.25,2.6],[2.9,6.0]],22,'#c98a3a');
+ring(160,[[0.9,3.6],[3.95,6.7]],20,'#e0a24a');
+ring(110,[[1.8,4.6],[4.9,7.9]],18,'#f2bd5e');
+// radyal duvarlar
+x.strokeStyle='#d99a44';x.lineWidth=18;[[0.1,160,210],[2.75,110,160],[4.7,160,210],[5.6,110,160]].forEach(([a,r1,r2])=>{x.beginPath();x.moveTo(256+Math.cos(a-Math.PI/2)*r1,256+Math.sin(a-Math.PI/2)*r1);x.lineTo(256+Math.cos(a-Math.PI/2)*r2,256+Math.sin(a-Math.PI/2)*r2);x.stroke();});
+// merkezde meşale alevi
+g=x.createRadialGradient(256,250,5,256,250,95);g.addColorStop(0,'rgba(255,240,180,1)');g.addColorStop(.35,'rgba(255,150,40,.85)');g.addColorStop(1,'rgba(255,90,0,0)');x.fillStyle=g;x.beginPath();x.arc(256,250,95,0,7);x.fill();
+x.fillStyle='#ffdf7a';x.beginPath();x.moveTo(256,180);x.bezierCurveTo(300,230,292,290,256,300);x.bezierCurveTo(220,290,212,230,256,180);x.fill();
+x.fillStyle='#fff6d0';x.beginPath();x.moveTo(256,225);x.bezierCurveTo(278,255,274,285,256,292);x.bezierCurveTo(238,285,234,255,256,225);x.fill();
+x.fillStyle='#5a2e10';x.fillRect(246,298,20,60);x.fillStyle='#8a4a1a';x.fillRect(240,296,32,12);
+// kırmızı çarpı (çıkış)
+x.strokeStyle='#e0301e';x.lineWidth=16;x.shadowColor='#ff3010';x.shadowBlur=18;x.beginPath();x.moveTo(372,372);x.lineTo(420,420);x.moveTo(420,372);x.lineTo(372,420);x.stroke();
+</script></body></html>

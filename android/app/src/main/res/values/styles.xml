@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="dz_bg">#0B0806</color>
+  <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <item name="android:windowBackground">@color/dz_bg</item>
+    <item name="android:statusBarColor">@color/dz_bg</item>
+    <item name="android:navigationBarColor">@color/dz_bg</item>
+  </style>
+</resources>
