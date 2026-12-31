@@ -6,7 +6,7 @@ import { buildLevel } from './maze.js';
 import { Game } from './game.js';
 import { drawKroki, drawMini } from './kroki.js';
 import { Save } from './save.js';
-import { Audio } from './audio.js';
+import { Audio, pauseAll, resumeAll } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const ui = $('#ui'), hud = $('#hud'), toastBox = $('#toast');
@@ -361,7 +361,7 @@ function mapPeek(L, sec) {
   drawKroki($('#peek'), L, { w: 1000, h: 1000, explored: game.explored, player: game.pl.pos });
   game.paused = true; setTimeout(() => { if (state === 'play') { ui.innerHTML = ''; game.paused = false; } }, sec * 1000);
 }
-function endGame() { clearFloat(); hud.classList.add('hidden'); hud.innerHTML = ''; if (game) { game.dispose(); game = null; } state = 'menu'; Audio.music(null); }
+function endGame() { Audio.boss(false); clearFloat(); hud.classList.add('hidden'); hud.innerHTML = ''; if (game) { game.dispose(); game = null; } state = 'menu'; Audio.music(null); }
 
 function endScreen(r, L, cfg) {
   const P = L.P; let reward = 0, title, body = '';
@@ -410,7 +410,8 @@ const cfg_team = (x) => game.cfg.mode === 'team' ? (x.team === 'A' ? ' 🟢' : '
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); game?.resize(); if (showcase) { showcase.cam.aspect = innerWidth / innerHeight; showcase.cam.updateProjectionMatrix(); } });
 // Android geri tuşu ve arka plan
 window.kfsBack = () => { if (state === 'play' && game && !game.over) { if (game.paused) { ui.innerHTML = ''; game.paused = false; } else pauseMenu(); return true; } if (state !== 'menu') { menu(); return true; } return false; };
-window.kfsPause = () => { if (state === 'play' && game && !game.over && !game.paused) pauseMenu(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAll(); else resumeAll(); });
+window.kfsPause = () => { pauseAll(); if (state === 'play' && game && !game.over && !game.paused) pauseMenu(); };
 
 (async () => {
   const prog = loadingScreen();

@@ -1,4 +1,7 @@
 // Dehliz — yordamsal sesler ve mağara müziği (WebAudio, dosya gerekmez)
+let BUF = {}, LAST = {}, curMode = null, bossOn = false, tracks = {};
+const FILES = ['swing','heavy','hit','hurt','crossbow','fire','ice','boom','coin','pickup','heal','eat','bat','growl','hiss','bones','die','splat','locked','door','trap','boss','win','lose'];
+const VOL = { step: 0.5, coin: 0.6, pickup: 0.7, swing: 0.7, hit: 0.85, bones: 0.6, bat: 0.5, hiss: 0.6, growl: 0.7, boom: 1, boss: 1, win: 0.9, lose: 0.9, door: 0.8 };
 let ctx, master, sfxBus, musBus, noiseBuf, musicTimer, tension = 0, musicOn = true, sfxOn = true;
 export const Audio = {
   init() {
@@ -10,15 +13,24 @@ export const Audio = {
     const len = ctx.sampleRate * 1.5; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const rv = ctx.createConvolver(); rv.buffer = impulse(2.6); rv.connect(master); this.reverb = ctx.createGain(); this.reverb.gain.value = 0.35; this.reverb.connect(rv);
     sfxBus.connect(this.reverb);
+    loadFiles();
   },
-  setMusic(on) { musicOn = on; if (musBus) musBus.gain.value = on ? 0.32 : 0; },
-  setSfx(on) { sfxOn = on; if (sfxBus) sfxBus.gain.value = on ? 0.8 : 0; },
+  setMusic(on) { musicOn = on; if (ctx) setMusic(curMode); },
+  setSfx(on) { sfxOn = on; if (sfxBus) sfxBus.gain.value = on ? 0.8 : 0; if (ctx) setMusic(curMode); },
   setTension(t) { tension = t; },
-  play(name, vol = 1) { if (!ctx || !sfxOn) return; const f = SFX[name]; if (f) try { f(vol); } catch (e) {} },
-  music(mode) { if (!ctx) return; stopMusic(); if (mode) startMusic(mode); },
+  play(name, vol = 1) {
+    if (!ctx || !sfxOn) return;
+    const b = BUF[name];
+    if (b) { const now_ = ctx.currentTime; if (LAST[name] && now_ - LAST[name] < 0.05) return; LAST[name] = now_; const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = 0.94 + Math.random() * 0.12; const g = ctx.createGain(); g.gain.value = vol * (VOL[name] ?? 0.8); s.connect(g); g.connect(sfxBus); s.start(); return; }
+    const f = SFX[name]; if (f) try { f(vol); } catch (e) {}
+  },
+  music(mode) { if (!ctx) return; setMusic(mode); },
+  boss(on) { bossOn = on; setMusic(curMode); },
 };
 function impulse(sec) { const r = ctx.sampleRate, l = r * sec, b = ctx.createBuffer(2, l, r); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < l; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / l, 3.2); } return b; }
 const now = () => ctx.currentTime;
+export function pauseAll() { for (const a of Object.values(tracks)) a.pause(); }
+export function resumeAll() { setMusic(curMode); }
 function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
 function tone(type, f0, f1, dur, vol, dest = sfxBus, a = 0.005) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; const t = now(); o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(g, t, a, vol, dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + a + 0.05); }
 function noise(dur, vol, type = 'lowpass', f = 1200, q = 1, f1, dest = sfxBus, a = 0.004) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q; const t = now(); fl.frequency.setValueAtTime(f, t); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = ctx.createGain(); env(g, t, a, vol, dur); s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t + dur + 0.1); }
@@ -80,3 +92,27 @@ function startMusic(mode) {
   musicTimer = { iv: setInterval(tick, 260), drone, lfo };
 }
 function stopMusic() { if (!musicTimer) return; clearInterval(musicTimer.iv); for (const d of musicTimer.drone) { try { d.g.gain.linearRampToValueAtTime(0, now() + 0.5); d.o.stop(now() + 0.6); } catch (e) {} } try { musicTimer.lfo.stop(); } catch (e) {} musicTimer = null; }
+
+async function loadFiles() {
+  await Promise.all(FILES.map(async (n) => { try { const r = await fetch(`sfx/${n}.mp3`); const ab = await r.arrayBuffer(); BUF[n] = await ctx.decodeAudioData(ab); } catch (e) {} }));
+}
+function track(name, vol) {
+  if (!tracks[name]) { const a = new window.Audio(`sfx/${name}.mp3`); a.loop = true; a.preload = 'auto'; a.volume = 0; a.dataset.v = vol; tracks[name] = a; }
+  return tracks[name];
+}
+const TRACK_VOL = { 'music-menu': 0.55, 'music-cave': 0.42, 'music-boss': 0.55, 'ambience': 0.5 };
+function setMusic(mode) {
+  curMode = mode;
+  const want = new Set();
+  if (mode === 'menu') want.add('music-menu');
+  if (mode === 'cave') { want.add('ambience'); want.add(bossOn ? 'music-boss' : 'music-cave'); }
+  for (const n of Object.keys(TRACK_VOL)) {
+    const on = want.has(n) && (n === 'ambience' ? sfxOn : musicOn);
+    if (on) { const a = track(n); if (a.paused) { if (n === 'music-boss') a.currentTime = 0; a.play().catch(() => {}); } fade(a, TRACK_VOL[n]); }
+    else if (tracks[n]) fade(tracks[n], 0, true);
+  }
+}
+function fade(a, to, pause) {
+  clearInterval(a._f); const step = (to - a.volume) / 12;
+  a._f = setInterval(() => { const v = a.volume + step; if ((step >= 0 && v >= to) || (step < 0 && v <= to)) { a.volume = Math.max(0, Math.min(1, to)); clearInterval(a._f); if (pause && to === 0) a.pause(); } else a.volume = Math.max(0, Math.min(1, v)); }, 60);
+}

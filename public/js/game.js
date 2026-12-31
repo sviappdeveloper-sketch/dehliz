@@ -33,7 +33,7 @@ export class Game {
     if (cfg.mode !== 'adventure') this.makeBots();
     this.camYaw = -Math.PI / 2; this.camPitch = 1.08; this.camDist = 10.5;
     this.camera.position.set(this.pl.pos.x - 6, 7, this.pl.pos.z);
-    this.shake = 0; this.bossAwake = false;
+    this.shake = 0; this.bossAwake = false; Audio.boss(false);
   }
 
   // ------------------------------------------------------------- oyuncu
@@ -370,7 +370,7 @@ export class Game {
     const coins = Math.min(6, Math.max(1, Math.round(gold / 6)));
     for (let i = 0; i < coins; i++) this.dropItem('coin', mb.pos.x, mb.pos.z, Math.ceil(gold / coins));
     for (const [k, pr] of Object.entries(mb.d.drop || {})) if (Math.random() < pr * (mb.boss ? 6 : 1)) this.dropItem(k, mb.pos.x, mb.pos.z);
-    if (mb.boss) { this.dropItem('kit', mb.pos.x, mb.pos.z); this.dropItem('food', mb.pos.x, mb.pos.z); this.cb.toast?.(`${mb.name} yenildi! Çıkış açıldı.`); Audio.play('door'); this.cb.boss?.(null); }
+    if (mb.boss) { Audio.boss(false); this.dropItem('kit', mb.pos.x, mb.pos.z); this.dropItem('food', mb.pos.x, mb.pos.z); this.cb.toast?.(`${mb.name} yenildi! Çıkış açıldı.`); Audio.play('door'); this.cb.boss?.(null); }
     // balçık bölünür
     if (mb.d.split && !mb.small) for (let i = 0; i < 2; i++) { const s = this.spawnMob(mb.type, 0, 0, { x: mb.pos.x + (i ? 0.6 : -0.6), z: mb.pos.z, scale: 0.6, small: true, hpMul: 0.35, alert: true }); }
   }
@@ -401,7 +401,7 @@ export class Game {
       const sight = mb.d.sight * (tgt === p ? (p.hero.stealth || 1) : 1);
       const see = tgt && td < sight && los(this.m, mb.pos.x, mb.pos.z, tgt.pos.x, tgt.pos.z);
       if (mb.state === 'sleep') {
-        if (dP < CELL * 2.6 && los(this.m, mb.pos.x, mb.pos.z, p.pos.x, p.pos.z)) { mb.state = 'chase'; this.bossAwake = true; mb.rig?.once('Taunt', 1.1); Audio.play('boss'); this.cb.boss?.(mb); this.cb.toast?.(`${mb.name} uyandı!`); mb.cd = 2; }
+        if (dP < CELL * 2.6 && los(this.m, mb.pos.x, mb.pos.z, p.pos.x, p.pos.z)) { mb.state = 'chase'; this.bossAwake = true; Audio.boss(true); mb.rig?.once('Taunt', 1.1); Audio.play('boss'); this.cb.boss?.(mb); this.cb.toast?.(`${mb.name} uyandı!`); mb.cd = 2; }
         mb.rig?.update(dt); this.animProc(mb, dt, false); continue;
       }
       if (see) { if (mb.state !== 'chase') { mb.state = 'chase'; if (Math.random() < 0.5) Audio.play(mb.d.model === 'bat' ? 'bat' : mb.d.model === 'spider' ? 'hiss' : 'growl', 0.6); } mb.lost = 0; mb.target = tgt; }

@@ -27,8 +27,8 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
 
 ## Durum (31 Ara 2026)
 - v0.1.0: Macera 100 bölüm (tohumlu), kroki + ezber sayacı, 5 kahraman, 7 silah (3 seçilir), kit/yiyecek, tokluk/güç/can, tünel tüccarı, sandık, tuzak, sahte kapı pususu, her 10 bölümde boss, rekabet (3 bota karşı) ve takım (2v2 bot) çevrimdışı.
+- 31 Ara: ElevenLabs ile 25 efekt + 3 müzik üretildi (`public/sfx/`, KAYNAK.txt). audio.js dosya varsa onu, yoksa yordamsal sesi çalar; müzik HTMLAudio ile (menu/cave+ambience/boss). ~2.550 kredi harcandı (müzik ~1.460, efekt ~90, vokal kontrolü için yazıya dökme 990).
 ## Sıradaki
 1. Telefonda deneme geri bildirimi, performans ayarı.
-2. ElevenLabs Pro ile müzik ve ses efektleri (kullanıcı izin verdi, 31 Ara) -> `public/sfx/` ve audio.js'de dosya çalma.
 3. Çevrimiçi rekabet/takım (telefonlar arası): ücretsiz seçenek, kart yok (kullanıcının diğer oyunlarındaki gibi).
 4. Mağaza: imzalı AAB, Play kaydı (kullanıcı onayıyla), depo mağaza öncesi gizlenecek.

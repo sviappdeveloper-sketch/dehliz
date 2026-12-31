@@ -1,0 +1,3 @@
+Ses efektleri ve müzikler ElevenLabs ile üretildi (kullanıcının ElevenLabs hesabı, 31 Ara 2026).
+Akış: "Dehliz oyun sesleri" (ElevenLabs Flows). Efektler eleven_text_to_sound_v3, müzikler eleven_music_v2_5 (enstrümantal).
+music-cave 180 sn, music-menu 75 sn, music-boss 60 sn; hepsi 96 kbps'e sıkıştırıldı. swing 0.75 sn'ye kırpıldı.
