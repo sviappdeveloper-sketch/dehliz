@@ -47,7 +47,7 @@ function makeShowcase() {
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); beam.position.set(1.3, 1.9, -15); sc.add(beam);
   // dekor yaratıklar
   const sk = new Rig('skel_warrior'); sk.setWeapon(['2H_Axe']); sk.group.position.set(-2.6, 0, -3.6); sk.group.rotation.y = 0.6; sk.play('Idle_Combat'); sc.add(sk.group);
-  const sk2 = new Rig('skel_minion'); sk2.setWeapon(['1H_Sword']); sk2.group.position.set(3.2, 0, -2.4); sk2.group.rotation.y = -0.8; sk2.play('Idle'); sc.add(sk2.group);
+  const sk2 = new Rig('skel_rogue'); sk2.setWeapon(['Knife']); sk2.group.position.set(3.2, 0, -2.4); sk2.group.rotation.y = -0.8; sk2.play('Idle'); sc.add(sk2.group);
   let hero = null; const holder = new THREE.Group(); sc.add(holder); holder.add(blob(1.4));
   const setHero = (id, wpn) => { if (hero) holder.remove(hero.group); hero = new Rig(id); const w = WMAP[wpn || S.loadout[0]]; hero.setWeapon(w.mesh, w.off || []); hero.play('Idle'); holder.add(hero.group); hero.once('Cheer', 1); };
   setHero(S.hero);
@@ -58,7 +58,7 @@ function makeShowcase() {
     const off = view === 'prep' ? -2.1 : view === 'heroes' ? 0 : 1.6;
     holder.position.x += (off - holder.position.x) * Math.min(1, dt * 4);
     holder.rotation.y = Math.sin(t * 0.4) * 0.35 + (view === 'heroes' ? t * 0.6 : 0.2);
-    cam.position.set(Math.sin(t * 0.08) * 0.6, 2.2, 6.4); cam.lookAt(0, 1.15, 0);
+    cam.position.set(Math.sin(t * 0.08) * 0.5, 1.75, 5.2); cam.lookAt(0, 1.05, 0);
     l1.intensity = 13 + Math.sin(t * 9) * 1.5; l2.intensity = 13 + Math.sin(t * 8 + 2) * 1.5;
     renderer.render(sc, cam);
   } };
@@ -86,7 +86,7 @@ function menu() {
       </div>
       <div class="row" style="margin-top:12px"><button class="btn sec small" id="bSet">⚙️ Ayarlar</button></div>
     </div>
-    <div class="ver">v${VERSION}</div><div class="credit">Modeller: KayKit (Kay Lousberg, CC0) · Motor: three.js</div>`, '');
+    <div class="ver">v${VERSION}</div><div class="credit">Karakterler: Ara 3D Gen (MakeHuman, CC0) · Dokular: ambientCG (CC0) · Eşyalar: KayKit (CC0) · Motor: three.js</div>`, '');
   s.style.background = 'linear-gradient(90deg,rgba(8,5,3,.85),rgba(8,5,3,.35) 55%,rgba(8,5,3,0))';
   click($('#bAdv'), () => levelSelect());
   click($('#bRace'), () => versusSetup('race'));
@@ -208,7 +208,7 @@ function settings() {
   const s = screen(`<h2>Ayarlar</h2><div class="panel col">
     <div class="toggle">Müzik <button class="btn small ${S.music ? '' : 'sec'}" id="tm">${S.music ? 'Açık' : 'Kapalı'}</button></div>
     <div class="toggle">Ses efektleri <button class="btn small ${S.sfx ? '' : 'sec'}" id="ts">${S.sfx ? 'Açık' : 'Kapalı'}</button></div>
-    <div class="sub" style="font-size:min(2.8vh,12px)">Modeller: KayKit Adventurers, Skeletons, Dungeon Remastered (Kay Lousberg, CC0) · three.js (MIT) · Rubik yazı tipi (OFL)</div>
+    <div class="sub" style="font-size:min(2.8vh,12px)">Karakterler ve animasyonlar: Ara 3D Gen (MIT; MakeHuman CC0; hareket yakalama: CMU Graphics Lab, mocap.cs.cmu.edu) · Kaya dokuları: ambientCG (CC0) · Eşyalar: KayKit Dungeon Remastered (Kay Lousberg, CC0) · Sesler: ElevenLabs · three.js (MIT) · Rubik yazı tipi (OFL)</div>
     <button class="btn sec" id="back">Tamam</button></div>`);
   click($('#tm'), () => { S.music = !S.music; Audio.setMusic(S.music); Save.save(); settings(); });
   click($('#ts'), () => { S.sfx = !S.sfx; Audio.setSfx(S.sfx); Save.save(); settings(); });

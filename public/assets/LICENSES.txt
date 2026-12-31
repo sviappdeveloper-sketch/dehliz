@@ -6,3 +6,9 @@ Bu dosyalar oyun için budandı ve sıkıştırıldı (tools/modelleri-hazirla.m
 
 Kaya ve toprak dokuları: ambientCG (Rock031, Ground015), CC0 1.0 — https://ambientcg.com
 (GitHub kopyası: zuujis-cc0/ambientcg-materials-rock-2 ve ambientcg-materials-ground). 1024 piksele küçültüldü.
+
+Karakterler ve animasyonlar (chars/*.glb, anims.glb, weapons.glb içindeki kılıç ve bıçak): Ara 3D Gen ile üretildi
+(github.com/olatunde85/3d-gen, MIT). Karakter varlıkları MakeHuman'dan türetilmiştir, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier).
+Hareket yakalama: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu). "The data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." Bazı duruş/yürüyüş klipleri 100STYLE (CC BY 4.0, Ian Mason,
+Sebastian Starke, Taku Komura). Üretim betiği: tools/karakterleri-hazirla.mjs

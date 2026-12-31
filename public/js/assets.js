@@ -7,49 +7,74 @@ import * as SkeletonUtils from '../lib/SkeletonUtils.js';
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 
-export const A = { chars: {}, clips: {}, props: {}, weapons: {} };
+export const A = { chars: {}, clips: {}, props: {}, weapons: {}, hipsY: {}, animHipsY: 1, clipCache: {} };
 const CHAR_FILES = ['knight', 'barbarian', 'rogue', 'mage', 'hooded', 'skel_minion', 'skel_warrior', 'skel_rogue', 'skel_mage'];
 const WEAPON_NAMES = ['1H_Sword', 'Round_Shield', '2H_Sword', '2H_Axe', '1H_Axe', 'Knife', 'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable', '2H_Staff', '1H_Wand', 'Spellbook', 'Mug', 'Barbarian_Round_Shield'];
 
 function load(url) { return new Promise((res, rej) => loader.load(url, res, undefined, rej)); }
 
 export async function loadAll(onProgress) {
-  const jobs = [['anims', 'assets/anims.glb'], ['dungeon', 'assets/dungeon.glb'], ...CHAR_FILES.map(c => [c, `assets/chars/${c}.glb`])];
+  const jobs = [['anims', 'assets/anims.glb'], ['dungeon', 'assets/dungeon.glb'], ['weapons', 'assets/weapons.glb'], ...CHAR_FILES.map(c => [c, `assets/chars/${c}.glb`])];
   let done = 0;
   const results = await Promise.all(jobs.map(async ([k, u]) => { const g = await load(u); done++; onProgress?.(done / jobs.length); return [k, g]; }));
   for (const [k, g] of results) {
-    if (k === 'anims') { for (const c of g.animations) A.clips[c.name] = c; }
+    if (k === 'anims') { for (const c of g.animations) A.clips[c.name] = c; g.scene.updateMatrixWorld(true); const h = g.scene.getObjectByName('Hips'); if (h) A.animHipsY = h.getWorldPosition(new THREE.Vector3()).y || 1; }
+    else if (k === 'weapons') { g.scene.updateMatrixWorld(true); for (const child of g.scene.children) { child.traverse(o => { if (o.isMesh) fixMat(o.material); }); A.weapons[child.name] = normWeapon(child); } }
     else if (k === 'dungeon') {
       g.scene.updateMatrixWorld(true);
       for (const child of g.scene.children) A.props[child.name] = child;
     } else {
       g.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; fixMat(o.material); } });
-      A.chars[k] = g.scene;
+      A.chars[k] = g.scene; g.scene.updateMatrixWorld(true);
+      const h = g.scene.getObjectByName('Hips'); A.hipsY[k] = h ? h.getWorldPosition(new THREE.Vector3()).y : 1;
     }
   }
-  // silah kütüphanesi: kahraman modellerinin elindeki silahlar
-  for (const k of ['knight', 'barbarian', 'rogue', 'mage', 'hooded']) {
-    A.chars[k].traverse(o => { if (o.isMesh && WEAPON_NAMES.includes(o.name) && !A.weapons[o.name]) A.weapons[o.name] = o; });
-  }
+  // gerçekçi kılıç/bıçak eski adlarla
+  A.weapons['1H_Sword'] = A.weapons.ara_sword; A.weapons['2H_Sword'] = A.weapons.ara_sword; A.weapons['1H_Axe'] = A.weapons['2H_Axe'];
+  A.weapons['Knife'] = A.weapons.ara_knife; A.weapons['Knife_Offhand'] = A.weapons.ara_knife; A.weapons['2H_Crossbow'] = A.weapons['1H_Crossbow'];
   for (const p of Object.values(A.props)) p.traverse(o => { if (o.isMesh) fixMat(o.material); });
+}
+// KayKit silah parçalarını gerçek boyuta getir: kabza başlangıçta, uzun ekseni +Y
+const WLEN = { '2H_Axe': 1.05, '1H_Crossbow': 0.62, '2H_Staff': 1.55, '1H_Wand': 0.42, 'Throwable': 0.2, 'Round_Shield': 0.62, ara_sword: 0, ara_knife: 0 };
+function normWeapon(node) {
+  const g = new THREE.Group(); g.name = node.name; const inner = node.clone(); inner.position.set(0, 0, 0); inner.quaternion.identity(); inner.scale.set(1, 1, 1); g.add(inner);
+  const want = WLEN[node.name];
+  if (want) {
+    const b = new THREE.Box3().setFromObject(inner), sz = b.getSize(new THREE.Vector3()), mx = Math.max(sz.x, sz.y, sz.z);
+    const s = want / mx; inner.scale.setScalar(s);
+    // en uzun ekseni Y'ye çevir; kabza (alt uç) başlangıca
+    if (sz.x === mx) inner.rotation.z = Math.PI / 2; else if (sz.z === mx) inner.rotation.x = -Math.PI / 2;
+    inner.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(inner); const c = b2.getCenter(new THREE.Vector3());
+    const grip = node.name === 'Round_Shield' || node.name === 'Throwable' || node.name === '1H_Crossbow' ? c.y : b2.min.y + (b2.max.y - b2.min.y) * 0.18;
+    inner.position.set(-c.x, -grip, -c.z);
+  }
+  return g;
 }
 function fixMat(m) { if (!m) return; m.metalness = Math.min(m.metalness ?? 0, 0.15); m.roughness = Math.max(m.roughness ?? 1, 0.7); }
 
+// Karakter boyuna göre kalça yüksekliği ölçeklenmiş klip (ayaklar yere basar)
+function clipFor(name, k) {
+  const c = A.clips[name]; if (!c) return null; if (Math.abs(k - 1) < 0.01) return c;
+  const key = name + '@' + k.toFixed(2); if (A.clipCache[key]) return A.clipCache[key];
+  const cc = c.clone(); for (const t of cc.tracks) if (/Hips\.position$/.test(t.name)) { const v = t.values; for (let i = 0; i < v.length; i++) v[i] *= k; }
+  return (A.clipCache[key] = cc);
+}
 // Karakter örneği: model + karışım (mixer) + silah yuvaları
 export class Rig {
   constructor(key, opts = {}) {
     this.root = SkeletonUtils.clone(A.chars[key]);
     this.root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (WEAPON_NAMES.includes(o.name) || /Shield|Spellbook|Mug|Offhand|Crossbow|Throwable|Staff|Wand|Knife|Sword|Axe/.test(o.name)) o.visible = false; } });
     if (opts.tint) this.root.traverse(o => { if (o.isMesh && !o.userData.wpn) { o.material = o.material.clone(); o.material.color = new THREE.Color(opts.tint); if (opts.emissive) { o.material.emissive = new THREE.Color(opts.emissive); o.material.emissiveIntensity = 0.35; } } });
-    this.handR = this.root.getObjectByName('handslotr');
-    this.handL = this.root.getObjectByName('handslotl');
+    this.key = key; this.hipK = (A.hipsY[key] || A.animHipsY) / A.animHipsY;
+    this.handR = this.root.getObjectByName('WeaponR') || this.root.getObjectByName('RightHand');
+    const lh = this.root.getObjectByName('LeftHand'); if (lh) { this.handL = new THREE.Group(); this.handL.position.set(0.02, 0.09, 0.03); this.handL.rotation.set(0, 0, -Math.PI / 2); lh.add(this.handL); }
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = {}; this.cur = null; this.attached = [];
     this.group = new THREE.Group(); this.group.add(this.root);
     if (opts.scale) this.root.scale.setScalar(opts.scale);
   }
   act(name) {
-    if (!this.actions[name]) { const c = A.clips[name]; if (!c) return null; this.actions[name] = this.mixer.clipAction(c); }
+    if (!this.actions[name]) { const c = clipFor(name, this.hipK); if (!c) return null; this.actions[name] = this.mixer.clipAction(c); }
     return this.actions[name];
   }
   play(name, fade = 0.18, speed = 1) {
@@ -68,7 +93,7 @@ export class Rig {
   busy() { return this.onceUntil && performance.now() < this.onceUntil; }
   setWeapon(meshes = [], off = []) {
     for (const o of this.attached) o.parent?.remove(o); this.attached = [];
-    const add = (name, slot) => { const src = A.weapons[name]; if (!src || !slot) return; const c = src.clone(); c.position.copy(src.position); c.quaternion.copy(src.quaternion); c.scale.copy(src.scale); c.visible = true; c.userData.wpn = 1; slot.add(c); this.attached.push(c); };
+    const add = (name, slot) => { const src = A.weapons[name]; if (!src || !slot) return; const c = src.clone(); c.visible = true; c.userData.wpn = 1; c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.wpn = 1; } }); slot.add(c); this.attached.push(c); };
     meshes.forEach(n => add(n, this.handR)); off.forEach(n => add(n, this.handL));
   }
   update(dt) { this.mixer.update(dt); }

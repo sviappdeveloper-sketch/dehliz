@@ -4,11 +4,11 @@ export const CELL = 5;          // bir labirent hücresi 5x5 birim (kalın kaya 
 export const WALL_H = 0.8;      // duvar yüksekliği ölçeği (4 * 0.8 = 3.2)
 
 export const HEROES = [
-  { id: 'knight',    name: 'Şövalye Kaan',  desc: 'Dayanıklı, kalkanıyla az hasar alır', hp: 130, st: 100, speed: 5.0, armor: 0.2, price: 0,    color: '#4fb3ff' },
-  { id: 'barbarian', name: 'Barbar Tolga',   desc: 'Yakın dövüşte en güçlü',              hp: 120, st: 110, speed: 5.0, melee: 1.3,  price: 600,  color: '#ff7a3a' },
+  { id: 'knight',    name: 'Kâşif Kaan',    desc: 'Dayanıklı, kalkanıyla az hasar alır', hp: 130, st: 100, speed: 5.0, armor: 0.2, price: 0,    color: '#4fb3ff' },
+  { id: 'barbarian', name: 'Savaşçı Tolga',  desc: 'Yakın dövüşte en güçlü',              hp: 120, st: 110, speed: 5.0, melee: 1.3,  price: 600,  color: '#ff7a3a' },
   { id: 'rogue',     name: 'Avcı Ece',       desc: 'En hızlı koşucu, oku keskin',         hp: 95,  st: 120, speed: 5.8, ranged: 1.3, price: 800,  color: '#5fd068' },
-  { id: 'mage',      name: 'Büyücü Defne',   desc: 'Büyüleri iki kat güçlü',              hp: 90,  st: 140, speed: 5.1, magic: 1.6,  price: 1000, color: '#c77dff' },
-  { id: 'hooded',    name: 'Gölge Arda',     desc: 'Sessiz yürür, yaratıklar geç fark eder', hp: 100, st: 115, speed: 5.5, stealth: 0.55, price: 1400, color: '#9aa7b8' },
+  { id: 'mage',      name: 'Kabile Şamanı Bora', desc: 'Büyüleri iki kat güçlü',              hp: 90,  st: 140, speed: 5.1, magic: 1.6,  price: 1000, color: '#c77dff' },
+  { id: 'hooded',    name: 'Komando Arda',     desc: 'Sessiz yürür, yaratıklar geç fark eder', hp: 100, st: 115, speed: 5.5, stealth: 0.55, price: 1400, color: '#9aa7b8' },
 ];
 
 // tür: melee | ranged | magic | throw
@@ -47,26 +47,26 @@ export const MERCHANT_STOCK = [
 // yaratıklar. model: skel_* GLB ya da yordamsal (bat, spider, slime, golem, ghost, worm)
 export const CREATURES = {
   bat:      { name: 'Mağara Yarasası', model: 'bat',    hp: 22,  dmg: 6,  speed: 4.6, range: 1.3, cd: 0.9, sight: 9,  fly: true, gold: [2, 5], drop: { food: 0.15 }, xp: 1 },
-  minion:   { name: 'İskelet Er',      model: 'skel_minion', hp: 45, dmg: 9, speed: 2.6, range: 1.6, cd: 1.2, sight: 8, gold: [4, 9], drop: { bolt: 0.2, food: 0.1 }, weapon: '1H_Sword', xp: 2 },
+  minion:   { name: 'Mağara Hortlağı', model: 'skel_minion', tint: 0x9aa58e, hp: 45, dmg: 9, speed: 2.6, range: 1.6, cd: 1.2, sight: 8, gold: [4, 9], drop: { bolt: 0.2, food: 0.1 }, weapon: '1H_Sword', xp: 2 },
   spider:   { name: 'Zehirli Örümcek', model: 'spider', hp: 38,  dmg: 8,  speed: 4.0, range: 1.4, cd: 1.0, sight: 8, poison: 3, gold: [3, 8], drop: { food: 0.25 }, xp: 2 },
-  rogue:    { name: 'İskelet Haydut',  model: 'skel_rogue', hp: 55, dmg: 11, speed: 3.8, range: 1.6, cd: 0.8, sight: 10, gold: [6, 12], drop: { kit: 0.12, bolt: 0.2 }, weapon: 'Knife', xp: 3 },
+  rogue:    { name: 'Maskeli Haydut',  model: 'skel_rogue', hp: 55, dmg: 11, speed: 3.8, range: 1.6, cd: 0.8, sight: 10, gold: [6, 12], drop: { kit: 0.12, bolt: 0.2 }, weapon: 'Knife', xp: 3 },
   slime:    { name: 'Balçık',          model: 'slime',  hp: 60,  dmg: 10, speed: 1.9, range: 1.5, cd: 1.3, sight: 7, split: true, gold: [4, 10], drop: { food: 0.3 }, xp: 2 },
-  warrior:  { name: 'İskelet Muhafız', model: 'skel_warrior', hp: 95, dmg: 15, speed: 2.4, range: 1.8, cd: 1.4, sight: 8, armor: 0.3, gold: [9, 16], drop: { kit: 0.2, bomb: 0.15 }, weapon: '2H_Axe', xp: 4 },
+  warrior:  { name: 'Dev Madenci',     model: 'skel_warrior', hp: 95, dmg: 15, speed: 2.4, range: 1.8, cd: 1.4, sight: 8, armor: 0.3, gold: [9, 16], drop: { kit: 0.2, bomb: 0.15 }, weapon: '2H_Axe', xp: 4 },
   ghost:    { name: 'Hayalet',         model: 'ghost',  hp: 50,  dmg: 9,  speed: 3.2, range: 1.4, cd: 1.0, sight: 11, drain: 8, fly: true, gold: [7, 13], drop: { elixir: 0.06 }, xp: 3 },
-  mageSk:   { name: 'İskelet Büyücü',  model: 'skel_mage', hp: 60, dmg: 14, speed: 2.2, range: 9, cd: 2.0, sight: 12, ranged: true, gold: [10, 18], drop: { kit: 0.2, elixir: 0.08 }, weapon: '2H_Staff', xp: 4 },
+  mageSk:   { name: 'Kara Büyücü',     model: 'skel_mage', tint: 0xb9a8d8, hp: 60, dmg: 14, speed: 2.2, range: 9, cd: 2.0, sight: 12, ranged: true, gold: [10, 18], drop: { kit: 0.2, elixir: 0.08 }, weapon: '2H_Staff', xp: 4 },
   golem:    { name: 'Kaya Golemi',     model: 'golem',  hp: 170, dmg: 22, speed: 1.8, range: 2.0, cd: 1.8, sight: 8, armor: 0.4, gold: [14, 24], drop: { kit: 0.3, bomb: 0.25 }, xp: 6 },
   worm:     { name: 'Kum Solucanı',    model: 'worm',   hp: 120, dmg: 18, speed: 3.4, range: 1.8, cd: 1.3, sight: 9, gold: [12, 20], drop: { food: 0.4 }, xp: 5 },
 };
 
 // her 10 bölümlük kademe: yaratık havuzu, boss, tema
 export const TIERS = [
-  { name: 'Yarasa İni',        pool: ['bat', 'minion'],                 boss: { base: 'minion',  name: 'İskelet Bey', scale: 1.9, hp: 520, dmg: 18 },       floor: 'floor_dirt_large', tint: 0xffffff, fog: 0x120c08 },
+  { name: 'Yarasa İni',        pool: ['bat', 'minion'],                 boss: { base: 'minion',  name: 'Hortlak Bey', scale: 1.9, hp: 520, dmg: 18 },       floor: 'floor_dirt_large', tint: 0xffffff, fog: 0x120c08 },
   { name: 'Örümcek Yuvası',    pool: ['bat', 'spider', 'minion'],       boss: { base: 'spider',  name: 'Örümcek Ana', scale: 2.6, hp: 760, dmg: 20, summon: 'spider' }, floor: 'floor_dirt_large_rocky', tint: 0xd8e8ff, fog: 0x0c0d10 },
   { name: 'Haydut Geçidi',     pool: ['spider', 'rogue', 'minion'],     boss: { base: 'rogue',   name: 'Haydut Reis', scale: 1.9, hp: 950, dmg: 24, dash: true }, floor: 'floor_tile_large', tint: 0xfff0d8, fog: 0x100a07 },
   { name: 'Balçık Bataklığı',  pool: ['slime', 'spider', 'bat'],        boss: { base: 'slime',   name: 'Balçık Kral', scale: 2.8, hp: 1200, dmg: 26 },       floor: 'floor_dirt_large', tint: 0xd8ffd0, fog: 0x08100a },
   { name: 'Muhafız Kalesi',    pool: ['warrior', 'minion', 'rogue'],    boss: { base: 'warrior', name: 'Kara Muhafız', scale: 2.0, hp: 1500, dmg: 30 },     floor: 'floor_tile_large_rocks', tint: 0xffe6d0, fog: 0x0f0908 },
   { name: 'Hayaletli Dehliz',  pool: ['ghost', 'bat', 'minion'],        boss: { base: 'ghost',   name: 'Hayalet Sultan', scale: 2.4, hp: 1750, dmg: 30, blink: true }, floor: 'floor_tile_large', tint: 0xcfd8ff, fog: 0x0a0a14 },
-  { name: 'Büyü Mahzeni',      pool: ['mageSk', 'warrior', 'ghost'],    boss: { base: 'mageSk',  name: 'Kemik Büyücü', scale: 2.0, hp: 2000, dmg: 34, summon: 'minion' }, floor: 'floor_tile_large_rocks', tint: 0xe8d8ff, fog: 0x0c0812 },
+  { name: 'Büyü Mahzeni',      pool: ['mageSk', 'warrior', 'ghost'],    boss: { base: 'mageSk',  name: 'Kara Büyücü Reis', scale: 2.0, hp: 2000, dmg: 34, summon: 'minion' }, floor: 'floor_tile_large_rocks', tint: 0xe8d8ff, fog: 0x0c0812 },
   { name: 'Taş Derinlikleri',  pool: ['golem', 'spider', 'mageSk'],     boss: { base: 'golem',   name: 'Lav Golemi', scale: 2.2, hp: 2600, dmg: 40 },       floor: 'floor_dirt_large_rocky', tint: 0xffd0b0, fog: 0x140806 },
   { name: 'Solucan Tünelleri', pool: ['worm', 'slime', 'golem', 'rogue'], boss: { base: 'worm',  name: 'Dev Solucan', scale: 2.6, hp: 3000, dmg: 42 },      floor: 'floor_dirt_large', tint: 0xfff0c0, fog: 0x120e06 },
   { name: 'Karanlığın Kalbi',  pool: ['warrior', 'mageSk', 'ghost', 'golem', 'worm'], boss: { base: 'warrior', name: 'Dehliz Bekçisi', scale: 2.5, hp: 4200, dmg: 48, summon: 'ghost', blink: true }, floor: 'floor_tile_large_rocks', tint: 0xffc8c8, fog: 0x140606 },

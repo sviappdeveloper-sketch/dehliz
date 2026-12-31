@@ -222,13 +222,13 @@ export function scatterRocks(L, field, group, mat) {
   for (let i = 0; i < tries; i++) {
     const x = -CELL * 3 + rnd() * (m.w * CELL + CELL * 3), z = rnd() * m.h * CELL;
     const d = field.sdf(x, z);
-    if (d < -0.15 || d > 0.9) continue; // yalnız duvar diplerinde
+    if (d < 0.12 || d > 0.95) continue; // yalnız duvar diplerinde
     const ki = Math.floor(rnd() * kinds.length); const spike = kinds[ki][0] === 'spike';
     const h = field.height(x, z);
-    const s = spike ? 0.35 + rnd() * 0.45 : 0.35 + rnd() * 0.6;
+    const s = spike ? 0.3 + rnd() * 0.35 : 0.3 + rnd() * 0.5;
     Q.setFromAxisAngle(up, rnd() * 6.28);
     if (spike) { const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), (rnd() - 0.5) * 0.35); Q.multiply(tilt); }
-    V.set(x, h - 0.08, z); Sc.set(s, spike ? s * (1.1 + rnd() * 1.4) : s, s);
+    V.set(x, h - 0.08, z); Sc.set(s, spike ? s * (0.9 + rnd() * 1.0) : s, s);
     lists[ki].push(Mx.compose(V, Q, Sc).clone());
   }
   // tepe kenarlarından sarkan sivri kayalar (yukarıdan bakınca sarkıt hissi)

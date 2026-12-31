@@ -108,7 +108,7 @@ export class Game {
     const mult = this.P.mult * (opts.mult || 1) * (this.cfg.mode !== 'adventure' ? 0.8 : 1);
     let rig = null, mesh;
     const scale = opts.scale || 1;
-    if (d.model.startsWith('skel_')) { rig = new Rig(d.model, { scale, tint: opts.tint, emissive: opts.emissive }); mesh = rig.group; if (d.weapon) rig.setWeapon([d.weapon]); rig.play('Idle', 0, 0.8 + Math.random() * 0.4); }
+    if (d.model.startsWith('skel_')) { rig = new Rig(d.model, { scale, tint: opts.tint ?? d.tint, emissive: opts.emissive }); mesh = rig.group; if (d.weapon) rig.setWeapon([d.weapon]); rig.play('Idle', 0, 0.8 + Math.random() * 0.4); }
     else { mesh = new THREE.Group(); const c = makeCreature(d.model, opts.tint); c.scale.setScalar(scale * (d.model === 'golem' ? 1.15 : 1.15)); mesh.add(c); mesh.userData.c = c; }
     mesh.add(blob(1.2 * scale));
     const x = opts.x ?? cx(gx) + (Math.random() - 0.5) * 1.2, z = opts.z ?? cz(gy) + (Math.random() - 0.5) * 1.2;
