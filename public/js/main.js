@@ -36,7 +36,7 @@ function makeShowcase() {
   for (let x = -2; x <= 2; x++) for (let z = -2; z <= 1; z++) add(x === 0 && z === 0 ? 'floor_tile_large' : 'floor_dirt_large_rocky', x * 4, z * 4, ((x + z) & 3) * 1.57);
   for (let x = -2; x <= 2; x++) { const w = add(x % 2 ? 'wall_cracked' : 'wall', x * 4, -6, 0); w && w.scale.set(1, 0.9, 1); }
   add('pillar', -4, -5, 0, 1); add('pillar', 4, -5, 0, 1); add('wall_doorway', 0, -6.05, 0);
-  add('barrel_large', -3.2, -4.4, 0.4); add('crates_stacked', 3.4, -4.3, -0.3); add('chest_gold', 2.2, -2.8, -0.6); add('rubble_large', -2.8, -2.6, 1.2, 0.7); add('coin_stack_large', 1.4, -3.4, 0);
+  add('barrel_large', -3.2, -4.4, 0.4); add('crates_stacked', 3.4, -4.3, -0.3); add('chest_gold', 2.2, -2.8, -0.6); add('rubble_half', -3.6, -4.6, 1.2, 0.6); add('coin_stack_large', 1.4, -3.4, 0);
   const t1 = add('torch_mounted', -2, -5.45, 0); t1 && (t1.position.y = 2.2); const t2 = add('torch_mounted', 2, -5.45, 0); t2 && (t2.position.y = 2.2);
   const l1 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l1.position.set(-2, 2.8, -5); sc.add(l1);
   const l2 = new THREE.PointLight(0xff9a3a, 14, 14, 1.4); l2.position.set(2, 2.8, -5); sc.add(l2);
@@ -55,7 +55,7 @@ function makeShowcase() {
   return { sc, cam, setHero, get hero() { return hero; }, holder, update(dt, view = 'menu') {
     t += dt; hero?.update(dt); sk.update(dt); sk2.update(dt);
     if (hero && !hero.busy() && hero.cur?.getClip().name !== 'Idle') hero.play('Idle');
-    const off = view === 'prep' ? -1.25 : view === 'heroes' ? 0 : 1.6;
+    const off = view === 'prep' ? -2.1 : view === 'heroes' ? 0 : 1.6;
     holder.position.x += (off - holder.position.x) * Math.min(1, dt * 4);
     holder.rotation.y = Math.sin(t * 0.4) * 0.35 + (view === 'heroes' ? t * 0.6 : 0.2);
     cam.position.set(Math.sin(t * 0.08) * 0.6, 2.2, 6.4); cam.lookAt(0, 1.15, 0);
@@ -347,9 +347,9 @@ function openShop() {
   const mc = game.nearMerchant; if (!mc) return; game.paused = true;
   const render = () => {
     const p = game.pl;
-    const s = screen(`<div class="topbar"><span></span><h2 style="margin:0">🛒 Tünel Tüccarı</h2><span class="pill">${coin} ${p.gold}</span></div>
-      <div class="sub" style="margin-bottom:10px">"Altının varsa malım var, yabancı. Ama stok az…"</div>
-      <div class="shop">${mc.stock.map((s, i) => `<div class="item"><div class="ic">${ITEMS[s.id].ic}</div><div class="nm">${ITEMS[s.id].name}</div><div class="ds">${ITEMS[s.id].desc} · Stok: ${s.stock}</div><button class="btn small" data-i="${i}" ${s.stock <= 0 || p.gold < s.price ? 'disabled' : ''}>${s.price} ${coin}</button></div>`).join('')}</div>
+    const s = screen(`<div class="topbar"><span></span><span class="pill">${coin} ${p.gold}</span></div>
+      <h2 style="margin:0">🛒 Tünel Tüccarı</h2><div class="sub" style="margin:0 0 8px">"Altının varsa malım var, yabancı. Ama stok az…"</div>
+      <div class="shop shop4">${mc.stock.map((s, i) => `<div class="item"><div class="ic">${ITEMS[s.id].ic}</div><div class="nm">${ITEMS[s.id].name}</div><div class="ds">${ITEMS[s.id].desc} · Stok: ${s.stock}</div><button class="btn small" data-i="${i}" ${s.stock <= 0 || p.gold < s.price ? 'disabled' : ''}>${s.price} ${coin}</button></div>`).join('')}</div>
       <button class="btn sec" id="close" style="margin-top:12px">Yola devam</button>`);
     s.querySelectorAll('[data-i]').forEach(el => click(el, () => { if (game.buy(mc, +el.dataset.i)) toast('Satın alındı!'); render(); }));
     click($('#close'), () => { ui.innerHTML = ''; game.paused = false; });

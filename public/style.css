@@ -123,3 +123,8 @@ h2{font-weight:900;color:var(--amber);font-size:min(6vh,30px);text-shadow:0 3px 
 .credit{position:absolute;bottom:max(6px,env(safe-area-inset-bottom));right:12px;font-size:min(2.3vh,10px);color:#8c7458}
 .ver{position:absolute;bottom:max(6px,env(safe-area-inset-bottom));left:12px;font-size:min(2.3vh,10px);color:#8c7458}
 .toggle{display:flex;gap:10px;align-items:center;justify-content:space-between;width:min(420px,80vw);font-weight:700}
+
+.shop4{grid-template-columns:repeat(4,1fr);gap:8px;width:min(860px,94vw)}
+.shop4 .item{padding:7px}
+.shop4 .item .ic{font-size:min(6vh,28px)}
+.shop4 .item .ds{min-height:0}

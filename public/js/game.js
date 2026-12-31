@@ -686,5 +686,5 @@ export function makeLabel(text, color = '#ffe2b0') {
   const w = Math.min(250, x.measureText(text).width + 30);
   x.fillStyle = 'rgba(15,9,5,.75)'; x.beginPath(); x.roundRect((256 - w) / 2, 10, w, 44, 22); x.fill();
   x.fillStyle = color; x.fillText(text, 128, 33);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(2.4, 0.6, 1); s.renderOrder = 10; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); s.scale.set(2.4, 0.6, 1); s.renderOrder = 10; return s;
 }
