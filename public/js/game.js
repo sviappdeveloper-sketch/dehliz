@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { A, Rig, makeCreature, blob, prop } from './assets.js';
 import { CELL, HEROES, WEAPONS, CREATURES, TIERS, ITEMS, MERCHANT_STOCK } from './data.js';
-import { buildWorld, collide, los, cx, cz } from './world.js';
+import { buildWorld, collide, collideField, los, cx, cz } from './world.js';
 import { N, E, S, W, DIRS } from './maze.js';
 import { Audio } from './audio.js';
 
@@ -20,7 +20,7 @@ export class Game {
     this.tier = TIERS[L.P.tier]; this.P = L.P;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(this.tier.fog);
-    this.scene.fog = new THREE.FogExp2(this.tier.fog, 0.048);
+    this.scene.fog = new THREE.FogExp2(this.tier.fog, 0.028);
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
     this.world = buildWorld(this.scene, L, this.tier);
     this.time = 0; this.over = false; this.paused = false;
@@ -43,8 +43,8 @@ export class Game {
     const h = HMAP[this.cfg.hero];
     const rig = new Rig(h.id); this.scene.add(rig.group);
     rig.group.add(blob(1.3));
-    const lantern = new THREE.PointLight(0xffc89a, 9, 17, 1.25); this.scene.add(lantern);
-    if (this.r.shadowMap.enabled) { lantern.castShadow = true; lantern.shadow.mapSize.set(512, 512); lantern.shadow.bias = -0.004; lantern.shadow.radius = 3; lantern.shadow.camera.near = 0.3; lantern.shadow.camera.far = 14; }
+    const lantern = new THREE.PointLight(0xffc89a, 16, 26, 1.1); this.scene.add(lantern);
+    if (this.r.shadowMap.enabled) { lantern.castShadow = true; lantern.shadow.mapSize.set(512, 512); lantern.shadow.bias = -0.004; lantern.shadow.radius = 3; lantern.shadow.camera.near = 0.3; lantern.shadow.camera.far = 22; }
     const s = this.world.entryWorld;
     this.pl = {
       rig, hero: h, pos: new THREE.Vector3(s.x, 0, s.z), rot: Math.PI / 2, vel: new THREE.Vector3(),
@@ -177,10 +177,12 @@ export class Game {
     this.updateGates(dt);
     this.updateCamera(dt, inp);
     this.updateLights();
+    this.updateOutdoor(dt);
     this.render();
   }
   render() { this.world.flames.material.uniforms.t.value = this.time; if (this.world.dust) { this.world.dust.material.uniforms.t.value = this.time; this.world.dust.material.uniforms.c.value.copy(this.pl.pos); } this.r.render(this.scene, this.camera); }
 
+  col(pos, r) { collideField(this.world.field, pos, r); this.clampTunnel(pos); }
   cellOf(pos) { return [Math.floor(pos.x / CELL), Math.floor(pos.z / CELL)]; }
   extraOpen = (x, y, d) => {
     // giriş ve çıkış açıklıkları (çıkışlar kapalı tutulur; doğru çıkış zafer anında tetiklenir)
@@ -225,7 +227,7 @@ export class Game {
       if (!fps && p.loco === 'fwd' && this.lookT <= 0) this.camYaw = lerpAng(this.camYaw, p.rot + Math.PI, Math.min(1, dt * 1.7));
       p.stepT -= dt * (sprint ? 1.6 : walk ? 0.6 : 1); if (p.stepT <= 0) { p.stepT = 0.33; Audio.play('step', walk ? 0.4 : 0.7); }
     } else { this.turnRate *= 0.8; if (fps) p.rot = lerpAng(p.rot, Math.atan2(fx, fz), Math.min(1, dt * 20)); }
-    collide(this.m, p.pos, 0.42, this.extraOpen);
+    this.col(p.pos, 0.42);
     this.clampTunnel(p.pos);
     // saldırı
     if (inp.attack && p.cd <= 0) this.attack();
@@ -263,12 +265,9 @@ export class Game {
   }
   clampTunnel(pos) {
     // giriş tüneli: labirent dışında sadece tünel koridoru
-    if (pos.x < 0) {
-      const ez = cz(this.L.entry.y); pos.z = Math.max(ez - CELL / 2 + 1.55, Math.min(ez + CELL / 2 - 1.55, pos.z));
-      pos.x = Math.max(-CELL * 3 + 0.9, pos.x);
-    }
-    const mw = this.m.w * CELL, mh = this.m.h * CELL;
-    pos.x = Math.min(mw - 0.6, pos.x); pos.z = Math.max(0.6, Math.min(mh - 0.6, pos.z));
+    // dış sınır: girişteki açıklık ve çıkış ağızları açık; kaya zaten çarpışmayla tutar
+    const mw = this.m.w * CELL, mh = this.m.h * CELL, mg = CELL * 2.2;
+    pos.x = Math.max(-CELL * 2.5, Math.min(mw + mg, pos.x)); pos.z = Math.max(-mg, Math.min(mh + mg, pos.z));
   }
 
   autoAim(range = 9) {
@@ -332,7 +331,7 @@ export class Game {
       if (s.kind === 'bomb') { s.vy -= 12 * dt; m.position.y = Math.max(0.25, m.position.y + s.vy * dt); m.rotation.x += dt * 8; if (m.position.y <= 0.25) { s.speed *= 0.9; s.vy = Math.abs(s.vy) * 0.3; } }
       else m.lookAt(m.position.x + s.dx, m.position.y, m.position.z + s.dz);
       let dead = false;
-      if (!los(this.m, ox, oz, m.position.x, m.position.z) || s.t > 3) { if (s.kind === 'bomb') { s.dx = -s.dx * 0.3; s.dz = -s.dz * 0.3; m.position.x = ox; m.position.z = oz; } else { dead = true; if (s.splash && s.from === 'p') this.explode(tmpV2.set(ox, 0, oz).clone(), s.splash, s.dmg, false, s.kind); else this.spark(m.position, s.kind === 'ice' ? 0x9fe8ff : 0xffcc66); } }
+      if (!los(this.m, ox, oz, m.position.x, m.position.z) || this.world.field.sdf(m.position.x, m.position.z) > 0.15 || s.t > 3) { if (s.kind === 'bomb') { s.dx = -s.dx * 0.3; s.dz = -s.dz * 0.3; m.position.x = ox; m.position.z = oz; } else { dead = true; if (s.splash && s.from === 'p') this.explode(tmpV2.set(ox, 0, oz).clone(), s.splash, s.dmg, false, s.kind); else this.spark(m.position, s.kind === 'ice' ? 0x9fe8ff : 0xffcc66); } }
       if (s.kind === 'bomb') { if (s.t >= s.fuse) { this.explode(m.position, s.splash, s.dmg, true); dead = true; } }
       else if (s.from === 'p' && !dead) {
         for (const mb of this.mobs) { if (!mb.alive || mb.state === 'sleep') continue; const d = Math.hypot(mb.pos.x - m.position.x, mb.pos.z - m.position.z); if (d < mb.radius + 0.35) {
@@ -366,6 +365,7 @@ export class Game {
     this.fx.push({ mesh: m, v, t: 0, life: 0.5 + Math.random() * 0.3, kind: 'spark' });
   }
   updateFx(dt) {
+    for (const f of this.fx) { if (f.rock) { f.vy -= 22 * dt; f.m.position.y = Math.max(0.3, f.m.position.y + f.vy * dt); f.m.rotation.x += dt * 3; } if (f.gas) { f.m.scale.setScalar(1 + f.t * 0.3); f.m.material.opacity = 0.28 * (1 - f.t / f.life); } }
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i]; f.t += dt; const k = f.t / f.life;
       if (f.kind === 'boom') { f.mesh.scale.setScalar(f.r * (0.3 + k)); f.mesh.material.opacity = 0.85 * (1 - k); f.light.intensity = 30 * (1 - k); }
@@ -381,7 +381,7 @@ export class Game {
     dmg *= 1 - (mb.d.armor || 0) * 0.6; if (mb.boss) dmg *= 1;
     mb.hp -= dmg; mb.hitT = 0.18; if (mb.state !== 'chase' && mb.state !== 'sleep') { mb.state = 'chase'; }
     mb.aggro = this.pl;
-    if (push && !mb.boss) { mb.pos.addScaledVector(push, 0.35); collide(this.m, mb.pos, mb.radius); }
+    if (push && !mb.boss) { mb.pos.addScaledVector(push, 0.35); this.col(mb.pos, mb.radius); }
     this.cb.dmg?.(mb.pos, Math.round(dmg), crit ? 'crit' : '', mb.boss ? 3.2 : 1.8);
     if (mb.rig && !mb.boss && Math.random() < 0.6) mb.rig.once(Math.random() < 0.5 ? 'Hit_A' : 'Hit_B', 1.6);
     if (mb.d.model.startsWith('skel')) Audio.play('bones', 0.6);
@@ -430,7 +430,7 @@ export class Game {
       const sight = mb.d.sight * (tgt === p ? (p.hero.stealth || 1) : 1);
       const see = tgt && td < sight && los(this.m, mb.pos.x, mb.pos.z, tgt.pos.x, tgt.pos.z);
       if (mb.state === 'sleep') {
-        if (dP < CELL * 2.6 && los(this.m, mb.pos.x, mb.pos.z, p.pos.x, p.pos.z)) { mb.state = 'chase'; this.bossAwake = true; Audio.boss(true); mb.rig?.once('Taunt', 1.1); Audio.play('boss'); this.cb.boss?.(mb); this.cb.toast?.(`${mb.name} uyandı!`); mb.cd = 2; }
+        if (dP < 13 && los(this.m, mb.pos.x, mb.pos.z, p.pos.x, p.pos.z)) { mb.state = 'chase'; this.bossAwake = true; Audio.boss(true); mb.rig?.once('Taunt', 1.1); Audio.play('boss'); this.cb.boss?.(mb); this.cb.toast?.(`${mb.name} uyandı!`); mb.cd = 2; }
         mb.rig?.update(dt); this.animProc(mb, dt, false); continue;
       }
       if (see) { if (mb.state !== 'chase') { mb.state = 'chase'; if (Math.random() < 0.5) Audio.play(mb.d.model === 'bat' ? 'bat' : mb.d.model === 'spider' ? 'hiss' : 'growl', 0.6); } mb.lost = 0; mb.target = tgt; }
@@ -468,7 +468,7 @@ export class Game {
       }
       // ayrışma
       for (const o of this.mobs) { if (o === mb || !o.alive) continue; const dx = mb.pos.x - o.pos.x, dz = mb.pos.z - o.pos.z, dd = Math.hypot(dx, dz), min = mb.radius + o.radius; if (dd < min && dd > 1e-4) { mb.pos.x += dx / dd * (min - dd) * 0.5; mb.pos.z += dz / dd * (min - dd) * 0.5; } }
-      collide(this.m, mb.pos, mb.radius);
+      this.col(mb.pos, mb.radius);
       mb.mesh.rotation.y = mb.rot;
       if (mb.rig) { if (!mb.rig.busy()) mb.rig.play(move ? (mb.state === 'chase' ? (mb.d.model === 'skel_minion' ? 'Walking_D_Skeletons' : 'Running_C') : 'Walking_A') : (mb.state === 'chase' ? 'Idle_Combat' : 'Idle'), 0.2, move ? spd / 3.2 : 1); mb.rig.update(dt); }
       this.animProc(mb, dt, !!move);
@@ -496,7 +496,7 @@ export class Game {
   bossSpecial(mb, t, dt) {
     mb.specT -= dt; if (mb.specT > 0) return;
     const b = mb.boss; mb.specT = 7 + Math.random() * 3;
-    if (b.summon) { for (let i = 0; i < 2; i++) { const s = this.spawnMob(b.summon, 0, 0, { x: mb.pos.x + (Math.random() - .5) * 3, z: mb.pos.z + (Math.random() - .5) * 3, alert: true, scale: b.summon === 'spider' ? 0.75 : 1 }); if (s) { collide(this.m, s.pos, s.radius); } } this.cb.toast?.(`${mb.name} yardım çağırdı!`); mb.rig?.once('Spellcast_Raise', 1.2); }
+    if (b.summon) { for (let i = 0; i < 2; i++) { const s = this.spawnMob(b.summon, 0, 0, { x: mb.pos.x + (Math.random() - .5) * 3, z: mb.pos.z + (Math.random() - .5) * 3, alert: true, scale: b.summon === 'spider' ? 0.75 : 1 }); if (s) { this.col(s.pos, s.radius); } } this.cb.toast?.(`${mb.name} yardım çağırdı!`); mb.rig?.once('Spellcast_Raise', 1.2); }
     else if (b.blink) { const [gx, gy] = this.cellOf(t.pos); const nb = this.m.inside(gx, gy) ? this.m.neighbors(gx, gy) : []; if (nb.length) { const c = nb[0 | Math.random() * nb.length]; this.spark(mb.pos.clone().setY(1), 0x8a6aff, true); mb.pos.set(cx(c[0]), 0, cz(c[1])); Audio.play('magicHit'); } }
     else if (b.dash) { mb.speed *= 2.2; setTimeout(() => mb.speed /= 2.2, 1400); this.cb.toast?.(`${mb.name} saldırıya geçti!`); }
     else { // yere vuruş: çevresine alan hasarı
@@ -561,7 +561,7 @@ export class Game {
     const p = this.pl;
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i]; it.t += dt; it.age += dt;
-      if (it.vy || it.y > 0) { it.vy -= 14 * dt; it.y = Math.max(0, it.y + it.vy * dt); it.pos.x += it.vx * dt; it.pos.z += it.vz * dt; if (it.y <= 0) { it.vy = 0; it.vx *= 0.5; it.vz *= 0.5; } collide(this.m, it.pos, 0.3); }
+      if (it.vy || it.y > 0) { it.vy -= 14 * dt; it.y = Math.max(0, it.y + it.vy * dt); it.pos.x += it.vx * dt; it.pos.z += it.vz * dt; if (it.y <= 0) { it.vy = 0; it.vx *= 0.5; it.vz *= 0.5; } this.col(it.pos, 0.3); }
       if (it.kind !== 'chest') { it.mesh.position.y = it.y + 0.25 + Math.sin(it.t * 3) * 0.1; it.mesh.rotation.y += dt * 1.6; }
       if (!p.alive || it.age < 0.4) continue;
       const d = Math.hypot(it.pos.x - p.pos.x, it.pos.z - p.pos.z);
@@ -604,24 +604,44 @@ export class Game {
   updateGates(dt) {
     const p = this.pl; if (!p.alive) return;
     for (const g of this.world.gates) {
-      const d = Math.hypot(g.pos.x - p.pos.x, g.pos.z - p.pos.z);
-      g.glow.material.opacity = Math.max(0, 0.35 - d * 0.04) * (0.7 + Math.sin(this.time * 4) * 0.3);
-      if (d < 2.4) {
-        if (g.e.real) {
-          if (this.boss && this.boss.alive) { if (!g.warned) { g.warned = true; this.cb.toast?.(`Çıkışı ${this.boss.name} koruyor! Önce onu yen.`); Audio.play('locked'); } }
-          else if (!this.over) { g.glow.material.color.set(0xffe08a); this.win(g); }
-        } else if (!g.tried) {
-          g.tried = true; g.glow.material.color.set(0xff3a2a); Audio.play('locked'); this.cb.toast?.('Yanlış çıkış! Kapı kilitli ve pusu var!');
-          const [gx, gy] = [g.e.x, g.e.y]; const pool = this.tier.pool;
-          for (let i = 0; i < (g.e.ambush || 1); i++) { const nb = this.m.neighbors(gx, gy); const c = nb[i % Math.max(1, nb.length)] || [gx, gy]; const mm = this.spawnMob(pool[i % pool.length], c[0], c[1], { alert: true }); mm.target = p; }
-          this.shake = 0.5;
-        }
-      } else if (d > 6) g.warned = false;
+      g.glow.material.opacity = 0.75 + Math.sin(this.time * 1.3 + g.pos.x) * 0.1;
+      g.cd = Math.max(0, (g.cd || 0) - dt);
+      const t = (p.pos.x - g.pos.x) * g.out.x + (p.pos.z - g.pos.z) * g.out.z;           // sınırdan dışarı ne kadar çıkıldı
+      const side = Math.abs((p.pos.x - g.pos.x) * g.out.z - (p.pos.z - g.pos.z) * g.out.x);
+      if (t < 1.5 || side > CELL * 0.8) { if (t < -3) g.warned = false; continue; }
+      if (g.e.real) {
+        if (this.boss && this.boss.alive) { if (!g.warned) { g.warned = true; this.cb.toast?.(`Çıkışı ${this.boss.name} koruyor! Önce onu yen.`); Audio.play('locked'); } this.pushBack(p, g, 2.5); }
+        else if (!this.over && t > 3.5) this.win(g);
+      } else if (g.cd <= 0) { g.cd = 3.5; this.hazard(g); }
     }
+  }
+  pushBack(p, g, d) { p.pos.x -= g.out.x * d * 0.2; p.pos.z -= g.out.z * d * 0.2; }
+  // yanlış çıkış: dışarıda bir tehlike bekler
+  hazard(g) {
+    const p = this.pl; this.shake = 0.6; Audio.play('trap');
+    const back = (d) => { p.pos.x -= g.out.x * d; p.pos.z -= g.out.z * d; this.col(p.pos, 0.42); };
+    if (g.hazard === 'rock') {
+      this.cb.toast?.('Yanlış çıkış! Tavandan kayalar düşüyor!'); Audio.play('boom');
+      for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.random() * 0.4, 1), this.world.caveMat); r.position.set(p.pos.x + (Math.random() - .5) * 3, 7 + Math.random() * 3, p.pos.z + (Math.random() - .5) * 3); this.scene.add(r); this.fx.push({ m: r, mesh: r, t: 0, life: 2.2, vy: 0, rock: true }); }
+      if (p.iframe <= 0) this.hurtPlayer(26); back(4);
+    } else if (g.hazard === 'gas') {
+      this.cb.toast?.('Yanlış çıkış! Zehirli gaz yükseliyor!');
+      const gas = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7fe05a, transparent: true, opacity: 0.28, depthWrite: false }));
+      gas.position.set(g.pos.x + g.out.x * 4, 1.5, g.pos.z + g.out.z * 4); this.scene.add(gas); this.fx.push({ m: gas, mesh: gas, t: 0, life: 4, gas: true });
+      p.poison = Math.max(p.poison, 7); this.hurtPlayer(8); back(3);
+    } else if (g.hazard === 'cliff') {
+      this.cb.toast?.('Yanlış çıkış! Zemin çöktü, aşağı yuvarlandın!'); p.rig.once('Knockdown', 1.2);
+      this.hurtPlayer(32); back(6);
+    } else {
+      this.cb.toast?.('Yanlış çıkış! Dışarıda pusu kurulmuş!');
+      const pool = this.tier.pool;
+      for (let i = 0; i < (g.e.ambush || 2); i++) { const mm = this.spawnMob(pool[i % pool.length], 0, 0, { x: g.pos.x + g.out.x * (2 + i), z: g.pos.z + g.out.z * (2 + i) + (i % 2 ? 1.5 : -1.5), alert: true }); if (mm) mm.target = p; }
+      if (p.iframe <= 0) this.hurtPlayer(10); back(2.5);
+    }
+    this.cb.hud?.();
   }
   win(g) {
     this.over = 'winning'; const p = this.pl; p.rig.once('Cheer', 1, 0.1, 'Cheer'); Audio.play('door'); Audio.play('win');
-    if (g.bars) g.bars.visible = false;
     if (this.cfg.mode !== 'adventure') { this.finishOrder.push({ me: true, name: 'Sen' }); }
     setTimeout(() => this.finish(true), 1600);
   }
@@ -716,9 +736,18 @@ export class Game {
       const near = tp.map((v, i) => [v.distanceToSquared(p), i]).sort((a, b) => a[0] - b[0]).slice(0, this.world.lights.length);
       this.world.lights.forEach((l, k) => { const n = near[k]; if (n && n[0] < 400) { l.position.copy(tp[n[1]]); l.userData.on = 1; } else l.userData.on = 0; });
     }
-    this.world.lights.forEach((l, k) => { l.intensity = l.userData.on ? 9 + Math.sin(this.time * 9 + k * 2) * 0.8 + Math.sin(this.time * 23 + k) * 0.5 : 0; });
-    this.pl.lantern.intensity = 11 + Math.sin(this.time * 5) * 0.3;
+    this.world.lights.forEach((l, k) => { l.intensity = l.userData.on ? 16 + Math.sin(this.time * 9 + k * 2) * 1.4 + Math.sin(this.time * 23 + k) * 0.8 : 0; });
+    this.pl.lantern.intensity = 18 + Math.sin(this.time * 5) * 0.4;
     { const pp = this.pl.pos, c = this.camera.position; if (this.camMode === 'fps') this.pl.lantern.position.set(c.x + Math.cos(this.camYaw) * 0.35, c.y + 0.25, c.z - Math.sin(this.camYaw) * 0.35); else this.pl.lantern.position.set(pp.x + Math.sin(this.camYaw) * 1.4, 2.7, pp.z + Math.cos(this.camYaw) * 1.4); }
+  }
+  updateOutdoor(dt) {
+    const f = this.world.field; if (!f?.outside) return;
+    const c = this.camera.position; const o = f.outside(c.x, c.z);
+    this._out = (this._out ?? o) + (o - (this._out ?? o)) * Math.min(1, dt * 2.5); const k = this._out;
+    if (!this._fogIn) { this._fogIn = new THREE.Color(this.tier.fog); this._fogOut = new THREE.Color(0x9db0c6); }
+    this.scene.fog.color.copy(this._fogIn).lerp(this._fogOut, k); this.scene.background.copy(this.scene.fog.color);
+    this.scene.fog.density = 0.028 - 0.016 * k;
+    this.world.sun.intensity = 2.6 * k; this.world.hemi.intensity = 1.5 + 1.6 * k; this.world.amb.intensity = 0.7 + 0.4 * k;
   }
   resize() { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
   dispose() {

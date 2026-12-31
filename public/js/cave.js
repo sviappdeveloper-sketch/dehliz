@@ -41,7 +41,7 @@ const segDist = (px, pz, ax, az, bx, bz) => {
   const qx = ax + dx * t - px, qz = az + dz * t - pz; return Math.sqrt(qx * qx + qz * qz);
 };
 
-export const WALL_TOP = 4.4;
+export const WALL_TOP = 10.5;
 
 // Mağara alanı: labirent yolları iskeletinden uzaklık alanı -> yükseklik
 export function makeCaveField(L) {
@@ -56,49 +56,62 @@ export function makeCaveField(L) {
       if (!m.wall(x, y, d) && m.inside(x + dx, y + dy)) { deg++; const s = [c(x), c(y), c(x + dx), c(y + dy)]; push(x + ',' + y, s); }
     }
     push(x + ',' + y, [c(x), c(y), c(x), c(y)]);
-    junction[y * m.w + x] = deg >= 3 ? 1 : deg === 1 ? -0.4 : 0;
+    junction[y * m.w + x] = deg >= 3 ? 1 : deg === 1 ? -0.25 : 0;
   }
   const special = [];
   const ez = c(L.entry.y);
-  special.push([c(0), ez, -CELL * 3 + 1.2, ez]);
+  // giriş: dışarıdaki açıklıktan mağara ağzına
+  special.push([c(0), ez, -CELL * 1.7, ez]);
+  const ENTRY = [-CELL * 1.85, ez];
+  // çıkışlar: kapı yok; tünel labirent sınırından dışarı, gün ışığına açılır
+  const EX = [];
   for (const e of L.exits) {
     const ox = e.d === E ? 1 : e.d === W ? -1 : 0, oz = e.d === S ? 1 : e.d === N ? -1 : 0;
-    special.push([c(e.x), c(e.y), c(e.x) + ox * CELL * 0.85, c(e.y) + oz * CELL * 0.85]);
+    special.push([c(e.x), c(e.y), c(e.x) + ox * CELL * 1.55, c(e.y) + oz * CELL * 1.55]);
+    EX.push([c(e.x) + ox * CELL * 1.6, c(e.y) + oz * CELL * 1.6]);
   }
+  const W_ = m.w * CELL, H_ = m.h * CELL;
+  // dışarısı: labirent dikdörtgeninin dışına ne kadar çıkıldığı (0 içeride, 1 açık hava)
+  function outside(x, z) { const ox = Math.max(-x, x - W_, 0), oz = Math.max(-z, z - H_, 0); const o = Math.max(ox, oz); return Math.min(1, Math.max(0, (o - CELL * 0.45) / (CELL * 0.5))); }
   // iskelete uzaklık eksi yarıçap (negatif: yol)
   function sdf(x, z) {
-    const wx = x + NZ.fbm(x * 0.09, z * 0.09, 2) * 0.25, wz = z + NZ.fbm(z * 0.09 + 31, x * 0.09 - 7, 2) * 0.25;
+    const wx = x + NZ.fbm(x * 0.06, z * 0.06, 2) * 0.45, wz = z + NZ.fbm(z * 0.06 + 31, x * 0.06 - 7, 2) * 0.45;
     const gx = Math.floor(wx / CELL), gy = Math.floor(wz / CELL);
     let best = 1e9;
     for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) {
       const a = segs.get(xx + ',' + yy); if (!a) continue;
       for (const s of a) { const d = segDist(wx, wz, s[0], s[1], s[2], s[3]); if (d < best) best = d; }
     }
-    for (const s of special) { const d = segDist(wx, wz, s[0], s[1], s[2], s[3]); if (d < best) best = d; }
+    let sp = 1e9; for (const s of special) { const d = segDist(wx, wz, s[0], s[1], s[2], s[3]); if (d < sp) sp = d; }
+    // açık havada geniş bir düzlük (giriş) ve çıkış ağızlarında genişleyen vadi
+    sp = Math.min(sp, Math.hypot(wx - ENTRY[0], wz - ENTRY[1]) - 4.2);
+    for (const q of EX) sp = Math.min(sp, Math.hypot(wx - q[0], wz - q[1]) - 2.2);
+    if (sp - 0.6 * outside(x, z) < best) best = sp - 0.6 * outside(x, z);
     const jx = Math.min(m.w - 1, Math.max(0, gx)), jy = Math.min(m.h - 1, Math.max(0, gy));
     const jn = m.inside(gx, gy) ? junction[jy * m.w + jx] : 0;
-    const r = Math.max(1.15, Math.min(1.62, 1.34 + NZ.fbm(x * 0.21 + 5, z * 0.21, 3) * 0.4 + jn * 0.3));
+    const r = Math.max(2.3, Math.min(3.6, 2.75 + NZ.fbm(x * 0.12 + 5, z * 0.12, 3) * 0.7 + jn * 0.75));
     return best - r;
   }
   // yükseklik: zemin hafif engebeli, duvar doğal kaya gibi yükselir, tepe dalgalı
   function height(x, z) {
     const d = sdf(x, z);
     const fine = NZ.fbm(x * 0.9, z * 0.9, 3), mid = NZ.fbm(x * 0.35 - 11, z * 0.35 + 3, 3);
-    if (d <= 0) return 0.05 * fine + 0.03 * mid + Math.max(-0.15, d * 0.04);
-    const t = Math.min(1, d / 1.5);
+    if (d <= 0) return 0.07 * fine + 0.06 * mid + Math.max(-0.2, d * 0.03);
+    const t = Math.min(1, d / 2.6);
     const prof = 1 - Math.pow(1 - t, 2.4); // dibe yakın dik, yukarıda kubbe
-    const top = WALL_TOP + mid * 0.9 + NZ.fbm(x * 0.13, z * 0.13, 2) * 0.7;
-    return prof * top + fine * 0.38 * Math.min(1, d * 1.6) + 0.05 * fine;
+    const top = WALL_TOP + mid * 1.2 + NZ.fbm(x * 0.13, z * 0.13, 2) * 0.9;
+    return prof * top + fine * 0.6 * Math.min(1, d * 1.2) + 0.06 * fine + Math.max(0, mid) * 0.5 * Math.min(1, d);
   }
   function wet(x, z) { return NZ.fbm(x * 0.11 + 40, z * 0.11 - 20, 3); }
   // tavan: yolun üstünde 3.1-3.9 m, duvara doğru alçalır; yer yer sarkıt çıkıntıları
   function ceil(x, z) {
     const d = sdf(x, z), mid = NZ.fbm(x * 0.22 + 7, z * 0.22 - 5, 3), fine = NZ.fbm(x * 1.1 - 3, z * 1.1 + 8, 2);
-    let c = 3.45 + mid * 0.55 - Math.max(0, fine - 0.25) * 1.4;
-    if (d > 0) c -= Math.min(1.6, d * 1.15);
+    if (outside(x, z) > 0.02) return 99; // açık hava: tavan yok
+    let c = 6.4 + mid * 1.4 + Math.min(2.2, Math.max(0, -d) * 0.75) - Math.max(0, fine - 0.2) * 2.2;
+    if (d > 0) c -= Math.min(4.5, d * 1.6);
     return c;
   }
-  return { sdf, height, wet, ceil, NZ };
+  return { sdf, height, wet, ceil, outside, NZ, entry: ENTRY, exits: EX };
 }
 
 // ---------- triplanar kaya malzemesi ----------
@@ -129,24 +142,24 @@ varying vec3 vWP; varying vec3 vWN; varying float vWet; varying float vAo;
 vec3 gBw; float gGround; float gWet;`)
       .replace('#include <map_fragment>', `
 { vec3 n = normalize(vWN); gBw = pow(abs(n), vec3(4.0)); gBw /= (gBw.x + gBw.y + gBw.z);
-  const float SC = 0.3;
+  const float SC = 0.18;
   vec3 cX = texture2D(rockCol, vWP.zy * SC).rgb, cZ = texture2D(rockCol, vWP.xy * SC).rgb;
-  vec3 cYr = texture2D(rockCol, vWP.xz * SC).rgb, cYg = texture2D(groundCol, vWP.xz * 0.36).rgb;
-  gGround = smoothstep(0.72, 0.93, n.y) * (1.0 - smoothstep(0.25, 0.8, vWP.y));
+  vec3 cYr = texture2D(rockCol, vWP.xz * SC).rgb, cYg = texture2D(groundCol, vWP.xz * 0.28).rgb;
+  gGround = smoothstep(0.72, 0.93, n.y) * (1.0 - smoothstep(0.35, 1.2, vWP.y));
   vec3 cY = mix(cYr, cYg * vec3(0.85, 0.8, 0.75), gGround);
   vec3 col = cX * gBw.x + cY * gBw.y + cZ * gBw.z;
-  gWet = smoothstep(0.18, 0.42, vWet) * (1.0 - smoothstep(0.6, 2.2, vWP.y));
+  gWet = smoothstep(0.18, 0.42, vWet) * (1.0 - smoothstep(0.8, 3.5, vWP.y));
   col *= mix(1.0, 0.55, gWet);
-  col *= mix(1.0, 0.5, smoothstep(1.5, 3.2, vWP.y));   // yukarısı karanlık: derinlik hissi
+  col *= mix(1.0, 0.55, smoothstep(3.0, 8.0, vWP.y));   // yukarısı karanlık: derinlik hissi
   col *= vAo;
   diffuseColor.rgb *= col; }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, 0.28, gWet);`)
       .replace('#include <normal_fragment_maps>', `
-{ vec3 wn = normalize(vWN); const float SC = 0.3; vec3 sg = sign(wn);
+{ vec3 wn = normalize(vWN); const float SC = 0.18; vec3 sg = sign(wn);
   vec3 tX = texture2D(rockNor, vWP.zy * SC).xyz * 2.0 - 1.0;
   vec3 tZ = texture2D(rockNor, vWP.xy * SC).xyz * 2.0 - 1.0;
   vec3 tYr = texture2D(rockNor, vWP.xz * SC).xyz * 2.0 - 1.0;
-  vec3 tYg = texture2D(groundNor, vWP.xz * 0.36).xyz * 2.0 - 1.0;
+  vec3 tYg = texture2D(groundNor, vWP.xz * 0.28).xyz * 2.0 - 1.0;
   vec3 tY = mix(tYr, tYg, gGround); float k = mix(1.1, 0.5, gWet);
   tX.xy *= k; tY.xy *= k; tZ.xy *= k;
   tX.x *= sg.x; tY.x *= sg.y; tZ.x *= -sg.z;
@@ -162,9 +175,9 @@ vec3 gBw; float gGround; float gWet;`)
 
 // ---------- mağara örgüsü (parça parça; komşu parçalar aynı fonksiyonla birleşir) ----------
 export function buildCaveMesh(L, field, group, tint) {
-  const { m } = L; const B = [-CELL * 3.6, -CELL * 1.6, m.w * CELL + CELL * 1.6, m.h * CELL + CELL * 1.6];
-  const res = buildHeightMesh(field, B, m.w > 16 ? 0.5 : 0.4, group, caveMaterial(tint), { cullAbove: 4.05 });
-  if (field.ceil) buildHeightMesh(field, B, 0.6, group, res.mat, { ceiling: true });
+  const { m } = L; const B = [-CELL * 2.6, -CELL * 2.0, m.w * CELL + CELL * 2.0, m.h * CELL + CELL * 2.0];
+  const res = buildHeightMesh(field, B, m.w > 13 ? 0.75 : 0.6, group, caveMaterial(tint), { cullAbove: 9.2 });
+  if (field.ceil) buildHeightMesh(field, B, m.w > 13 ? 1.1 : 0.9, group, res.mat, { ceiling: true });
   return res;
 }
 export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat, opts = {}) {
@@ -186,7 +199,7 @@ export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat, opts 
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
       const hl = hgt[(j + 1) * W2 + i], hr = hgt[(j + 1) * W2 + i + 2], hd = hgt[j * W2 + i + 1], hu = hgt[(j + 2) * W2 + i + 1];
       let ax = hl - hr, ay = 2 * eps, az = hd - hu; const l = Math.hypot(ax, ay, az) * (flip ? -1 : 1); nor[k * 3] = ax / l; nor[k * 3 + 1] = ay / l; nor[k * 3 + 2] = az / l;
-      if (flip) solid[k] = field.sdf(x, z) > 1.7 ? 1 : 0;
+      if (flip) solid[k] = field.sdf(x, z) > 3.2 ? 1 : 0;
       wet[k] = field.wet(x, z);
       // kuytu gölgesi: çevresine göre çukur noktalar koyu
       const avg = (hl + hr + hd + hu) * 0.25; const cav = Math.max(0, avg - h);
@@ -196,7 +209,7 @@ export function buildHeightMesh(field, [x0, z0, x1, z1], STEP, group, mat, opts 
     const idx = new (nx * nz > 65535 ? Uint32Array : Uint16Array)((nx - 1) * (nz - 1) * 6); let t = 0;
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-      if (flip && solid[a] && solid[b] && solid[c] && solid[d]) continue;
+      if (flip && ((solid[a] && solid[b] && solid[c] && solid[d]) || pos[a * 3 + 1] > 50 || pos[b * 3 + 1] > 50 || pos[c * 3 + 1] > 50 || pos[d * 3 + 1] > 50)) continue;
       if (!flip && opts.cullAbove && pos[a * 3 + 1] > opts.cullAbove && pos[b * 3 + 1] > opts.cullAbove && pos[c * 3 + 1] > opts.cullAbove && pos[d * 3 + 1] > opts.cullAbove) continue;
       // köşegeni yüksekliğe göre seç: daha yumuşak sırtlar
       if (Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) { if (flip) { idx[t++] = a; idx[t++] = d; idx[t++] = c; idx[t++] = a; idx[t++] = b; idx[t++] = d; } else { idx[t++] = a; idx[t++] = c; idx[t++] = d; idx[t++] = a; idx[t++] = d; idx[t++] = b; } }
@@ -233,23 +246,23 @@ export function scatterRocks(L, field, group, mat) {
   const kinds = [['spike', rockGeo(11, 'spike')], ['spike', rockGeo(23, 'spike')], ['boulder', rockGeo(37, 'boulder')], ['boulder', rockGeo(51, 'boulder')]];
   const lists = kinds.map(() => []);
   const Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const tries = m.w * m.h * 9;
+  const tries = m.w * m.h * 26;
   for (let i = 0; i < tries; i++) {
-    const x = -CELL * 3 + rnd() * (m.w * CELL + CELL * 3), z = rnd() * m.h * CELL;
+    const x = -CELL * 2 + rnd() * (m.w * CELL + CELL * 2), z = rnd() * m.h * CELL;
     const d = field.sdf(x, z);
-    if (d < 0.12 || d > 0.95) continue; // yalnız duvar diplerinde
+    if (d < 0.1 || d > 1.4) continue; // yalnız duvar diplerinde
     const ki = Math.floor(rnd() * kinds.length); const spike = kinds[ki][0] === 'spike';
     const h = field.height(x, z);
-    const s = spike ? 0.3 + rnd() * 0.35 : 0.3 + rnd() * 0.5;
+    const s = spike ? 0.45 + rnd() * 0.6 : 0.4 + rnd() * 0.9;
     Q.setFromAxisAngle(up, rnd() * 6.28);
     if (spike) { const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), (rnd() - 0.5) * 0.35); Q.multiply(tilt); }
     V.set(x, h - 0.08, z); Sc.set(s, spike ? s * (0.9 + rnd() * 1.0) : s, s);
     lists[ki].push(Mx.compose(V, Q, Sc).clone());
   }
   // tepe kenarlarından sarkan sivri kayalar (yukarıdan bakınca sarkıt hissi)
-  for (let i = 0; i < m.w * m.h * 2; i++) {
+  for (let i = 0; i < m.w * m.h * 4; i++) {
     const x = rnd() * m.w * CELL, z = rnd() * m.h * CELL, d = field.sdf(x, z);
-    if (d < 0.9 || d > 2.2) continue;
+    if (d < 1.4 || d > 3.2) continue;
     const ki = Math.floor(rnd() * 2), s = 0.3 + rnd() * 0.35, h = field.height(x, z);
     Q.setFromAxisAngle(up, rnd() * 6.28); V.set(x, h - 0.2, z); Sc.set(s, s * (0.9 + rnd() * 0.9), s);
     lists[ki].push(Mx.compose(V, Q, Sc).clone());

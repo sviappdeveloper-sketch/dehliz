@@ -64,7 +64,7 @@ export function buildWorld(scene, L, tier) {
   for (const t of L.torches) {
     if (isOpening(t.x, t.y, t.d)) continue;
     const ox = t.d === E ? 1 : t.d === W ? -1 : 0, oz = t.d === S ? 1 : t.d === N ? -1 : 0;
-    let off = 1.5; for (let s2 = 0.9; s2 < 2.6; s2 += 0.08) { if (field.height(cx(t.x) + ox * s2, cz(t.y) + oz * s2) >= 1.7) { off = s2 - 0.1; break; } }
+    let off = 2.8; for (let s2 = 1.5; s2 < 4.4; s2 += 0.1) { if (field.height(cx(t.x) + ox * s2, cz(t.y) + oz * s2) >= 1.9) { off = s2 - 0.12; break; } }
     let x = cx(t.x) + ox * off, z = cz(t.y) + oz * off, rot = 0;
     if (t.d === N) rot = 0; if (t.d === S) rot = Math.PI; if (t.d === W) rot = Math.PI / 2; if (t.d === E) rot = -Math.PI / 2;
     torchXf.push({ x, y: 1.75, z, rot });
@@ -74,31 +74,31 @@ export function buildWorld(scene, L, tier) {
   // alevler: tek bir Points nesnesi
   const flames = makeFlames(torchPos); group.add(flames);
 
-  // ---- çıkış kapıları (hepsi aynı görünür: doğrusu krokide) ----
+  // ---- çıkış ağızları: kapı yok; hepsi dışarıdan sızan gün ışığıyla aynı görünür (doğrusu krokide) ----
   const gates = [];
-  for (const e of L.exits) {
-    let x = cx(e.x), z = cz(e.y), rot = 0; const h = CELL / 2;
-    if (e.d === N) z -= h; if (e.d === S) z += h; if (e.d === E) { x += h; rot = Math.PI / 2; } if (e.d === W) { x -= h; rot = Math.PI / 2; }
-    const gate = new THREE.Group(); gate.position.set(x, 0, z); gate.rotation.y = rot; group.add(gate);
-    const frame = prop('wall_doorway'); if (frame) { frame.scale.set(1, WALL_H, 1); gate.add(frame); }
-    const bars = prop('wall_gated'); if (bars) { bars.scale.set(0.98, WALL_H * 0.98, 0.6); gate.add(bars); }
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.6), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    glow.position.y = 1.4; gate.add(glow);
-    // dışarıdaki ışık huzmesi (bütün kapılarda aynı)
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 7, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    const out = new THREE.Vector3(); if (e.d === N) out.set(0, 0, -1.4); if (e.d === S) out.set(0, 0, 1.4); if (e.d === E) out.set(1.4, 0, 0); if (e.d === W) out.set(-1.4, 0, 0);
-    beam.position.set(x + out.x, 3.5, z + out.z); group.add(beam);
-    gates.push({ e, gate, bars, glow, beam, pos: new THREE.Vector3(x, 0, z) });
-  }
+  const gc = document.createElement('canvas'); gc.width = gc.height = 128;
+  { const x = gc.getContext('2d'); const gr = x.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.4, 'rgba(215,228,255,.55)'); gr.addColorStop(1, 'rgba(180,200,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+  const glowTex = new THREE.CanvasTexture(gc);
+  L.exits.forEach((e, i) => {
+    let x = cx(e.x), z = cz(e.y); const h = CELL / 2;
+    const out = new THREE.Vector3(e.d === E ? 1 : e.d === W ? -1 : 0, 0, e.d === S ? 1 : e.d === N ? -1 : 0);
+    x += out.x * h; z += out.z * h;
+    const end = new THREE.Vector3(x + out.x * CELL * 1.2, 0, z + out.z * CELL * 1.2);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+    glow.scale.set(14, 11, 1); glow.position.set(end.x, 4, end.z); group.add(glow);
+    const lamp = new THREE.PointLight(0xcfdcff, 10, 22, 1.2); lamp.position.set(end.x - out.x * 2, 5, end.z - out.z * 2); group.add(lamp);
+    gates.push({ e, pos: new THREE.Vector3(x, 0, z), out, end, glow, hazard: ['rock', 'gas', 'cliff', 'ambush'][(e.x * 7 + e.y * 13 + i) % 4] });
+  });
   const dust = makeDust(); group.add(dust);
 
   // ---- ışıklandırma ----
-  const hemi = new THREE.HemisphereLight(0x8a94b0, 0x3a2618, 0.95); group.add(hemi);
-  const amb = new THREE.AmbientLight(0x4a3c34, 0.45); group.add(amb);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-40, 60, -20); group.add(sun);
+  const hemi = new THREE.HemisphereLight(0x8f9ab8, 0x4a3020, 1.5); group.add(hemi);
+  const amb = new THREE.AmbientLight(0x5a4a40, 0.7); group.add(amb);
   const lights = [];
-  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9a3a, 0, 11, 1.6); group.add(l); lights.push(l); }
+  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9a3a, 0, 22, 1.3); group.add(l); lights.push(l); }
 
-  return { group, meshes, torchPos, lights, flames, dust, gates, field, caveMat: cave.mat, entryWorld: new THREE.Vector3(-CELL * 2.5, 0, ez), tunnelEnd: ex };
+  return { group, meshes, torchPos, lights, flames, dust, gates, field, sun, hemi, amb, caveMat: cave.mat, entryWorld: new THREE.Vector3(field.entry[0] - 1.5, 0, field.entry[1]), tunnelEnd: ex };
 }
 
 // gerçekçi duvar meşalesi: demir kelepçe + duvardan dışa eğik ahşap sap (örneklenmiş)
@@ -134,6 +134,16 @@ export function makeFlames(pos) {
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; return pts;
 }
 
+// Doğal kaya çarpışması: mağara alanından (sdf) dışarı it; görünen kaya ile aynı sınır
+export function collideField(field, pos, r) {
+  const e = 0.12;
+  for (let it = 0; it < 3; it++) {
+    const d = field.sdf(pos.x, pos.z); if (d < -r) return;
+    let gx = field.sdf(pos.x + e, pos.z) - field.sdf(pos.x - e, pos.z), gz = field.sdf(pos.x, pos.z + e) - field.sdf(pos.x, pos.z - e);
+    const l = Math.hypot(gx, gz) || 1; gx /= l; gz /= l; const push = d + r + 0.01;
+    pos.x -= gx * push; pos.z -= gz * push;
+  }
+}
 // Duvar çarpışması: daire (r) ile ızgara duvarları
 export function collide(m, pos, r, extraOpen) {
   const half = 1.5; // duvar kalınlığının yarısı (doğal kaya duvar daha kalın)

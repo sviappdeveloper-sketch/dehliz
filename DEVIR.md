@@ -41,6 +41,11 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
   - Giriş ekranı: mağara tüneli, kahraman arkası dönük, uzakta gün ışığı, gerçekçi meşaleler (world.makeTorches); alt şerit düğmeler.
   - Geri tuşu: oyunda/krokide/ana menüde "Çıkmak istiyor musun?"; ana menüde Evet = uygulamayı kapatır (DehlizApp.exit JS köprüsü). Alt ekranlarda geri = ana menü.
   - Küçük ekran: @media (max-height:440px) sıkı düzen, .lv.boss HUD .boss stilinden ayrıldı, kroki etiketleri tuvale sığar.
+- 31 Ara v0.4.0 (kullanıcı: "Büyük kocaman bir tünelden macerayı sürdüreceksin"; "Tünelin içinde başlamayacak içinde de bitmeyecek, kapı kavramını işleme, çıkış olsun, yanlış çıkışta tehlike"):
+  - CELL 9 m; yol yarıçapı 2.3-3.6 m (kavşaklarda salon), tavan 6-9 m kubbe, duvarlar 10.5 m. Bölüm boyutu 5x5 → ~18x18. Zemin örgü adımı 0.6/0.75, tavan 0.9/1.1.
+  - Çarpışma artık görünen kayayla aynı: world.collideField(field.sdf) + game.col(); mermi kaya içine girince patlar.
+  - Giriş: labirentin batısında açık havada düzlük (field.entry), oyuncu dışarıda başlar; mağara ağzından girer. Çıkışlar kapısız; her biri sınırdan 1.6 hücre dışarı açık havaya uzanır (field.exits), sonunda gün ışığı parıltısı. field.outside() ile tavan yok, sis/ışık açık havada aydınlanır (game.updateOutdoor).
+  - Doğru çıkış: dışarı 3.5 m çıkınca kazanılır (boss sağsa geri itilir). Yanlış çıkış: world.gates[i].hazard = rock | gas | cliff | ambush → game.hazard(): hasar, zehir, devrilme, pusu ve geri itme; 3.5 sn bekleme.
 ## Sıradaki
 1. Telefonda deneme geri bildirimi, performans ayarı.
 3. Çevrimiçi rekabet/takım (telefonlar arası): ücretsiz seçenek, kart yok (kullanıcının diğer oyunlarındaki gibi).

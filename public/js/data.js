@@ -1,6 +1,6 @@
 // Dehliz — oyun verileri (kahramanlar, silahlar, eşyalar, yaratıklar, bölümler)
-export const VERSION = '0.3.0';
-export const CELL = 5;          // bir labirent hücresi 5x5 birim (kalın kaya duvarlar)
+export const VERSION = '0.4.0';
+export const CELL = 9;          // bir labirent hücresi 9x9 m: geniş ve yüksek mağara tünelleri
 export const WALL_H = 0.8;      // duvar yüksekliği ölçeği (4 * 0.8 = 3.2)
 
 export const HEROES = [
@@ -77,7 +77,7 @@ export function levelParams(n) {
   const t = Math.min(9, Math.floor((n - 1) / 10));
   const k = (n - 1) % 10;            // kademe içi 0..9
   const g = (n - 1) / 99;            // genel zorluk 0..1
-  const size = Math.round(6 + g * 18 + k * 0.25);  // 6x6 -> ~26x26
+  const size = Math.round(5 + g * 12 + k * 0.2);  // 5x5 -> ~18x18 (hücreler büyük: 9 m)
   return {
     n, tier: t, size,
     w: size + (n > 20 ? 2 : 0), h: size,
