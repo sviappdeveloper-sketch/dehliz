@@ -33,7 +33,9 @@ export class Game {
     this.spawnObjects();
     for (const mb of L.mobs) if (!(cfg.mode !== 'adventure' && Math.random() < 0.35)) this.spawnMob(mb.type, mb.x, mb.y);
     if (L.boss && cfg.mode === 'adventure') this.spawnBoss(L.boss);
+    this.net = cfg.net || null; this.myTeam = cfg.myTeam || 'A';
     if (cfg.mode !== 'adventure') this.makeBots();
+    if (this.net) this.bindNet();
     this.camYaw = -Math.PI / 2; this.camPitch = 0.98; this.camDist = 10; this.camMode = this.cfg.cam || 'tps'; this.camLook = -0.08; this.lookT = 0; this.turnRate = 0; this.introT = this.cam0 = 2.8;
     this.camera.position.set(this.pl.pos.x - 6, 7, this.pl.pos.z);
     this.shake = 0; this.bossAwake = false; Audio.boss(false);
@@ -143,7 +145,8 @@ export class Game {
       const tag = makeLabel(rv.name, rv.team === 'A' ? '#7fffa0' : '#ff9a8a'); tag.position.y = 2.6; rig.group.add(tag);
       const s = this.world.entryWorld;
       const bot = { rig, name: rv.name, team: rv.team, hero: rv.hero, pos: new THREE.Vector3(s.x - 1 - i * 0.6, 0, s.z + (i % 2 ? 0.8 : -0.8)), rot: Math.PI / 2, hp: 120, hpMax: 120,
-        speed: 4.1 + Math.random() * 0.6 + (this.cfg.botSkill || 0) * 0.5, route: this.botRoute(rv.skill ?? 0.5), ri: 0, cd: 0, alive: true, dead: 0, finished: false, wait: 1.2 + i * 0.4 };
+        speed: 4.1 + Math.random() * 0.6 + (this.cfg.botSkill || 0) * 0.5, route: rv.remote ? [] : this.botRoute(rv.skill ?? 0.5), ri: 0, cd: 0, alive: true, dead: 0, finished: false, wait: 1.2 + i * 0.4,
+        remote: !!rv.remote, id: rv.id, tgt: null };
       rig.group.position.copy(bot.pos); this.bots.push(bot);
     });
   }
@@ -176,7 +179,7 @@ export class Game {
     this.updateItems(dt);
     this.updateTraps(dt);
     this.updateFx(dt);
-    this.updateGates(dt); this.updateGoal(dt);
+    this.updateGates(dt); this.updateGoal(dt); this.netSend(dt);
     this.updateCamera(dt, inp);
     this.updateLights();
     this.updateOutdoor(dt);
@@ -424,7 +427,7 @@ export class Game {
 
   updateMobs(dt) {
     const p = this.pl;
-    const targets = [p, ...this.bots.filter(b => b.alive && !b.finished)];
+    const targets = [p, ...this.bots.filter(b => b.alive && !b.finished && !b.remote)];
     for (const mb of this.mobs) {
       if (!mb.alive) { mb.rig?.update(dt); if (mb.beast) { const B = mb.beast; B.update(dt); if (B.topple) B.group.rotation.x = Math.min(1.45, B.group.rotation.x + dt * 2.6); if (mb.d.fly) B.group.position.y = Math.max(0.15, B.group.position.y - dt * 5); } continue; }
       mb.t += dt; mb.cd -= dt; mb.hitT -= dt; mb.slowT -= dt;
@@ -541,6 +544,7 @@ export class Game {
     if (!this.bots.length) return;
     for (const b of this.bots) {
       b.rig.update(dt); if (b.finished) continue;
+      if (b.remote) { this.updateRemote(b, dt); continue; }
       if (!b.alive) { b.dead -= dt; if (b.dead <= 0) { b.alive = true; b.hp = b.hpMax; b.pos.copy(this.world.entryWorld); b.ri = 0; b.rig.group.visible = true; } continue; }
       if (b.hp <= 0) { b.alive = false; b.dead = 6; b.rig.once('Death_A', 1); setTimeout(() => { if (!b.alive) b.rig.group.visible = false; }, 1500); this.cb.toast?.(`${b.name} yere serildi!`); continue; }
       if (b.wait > 0) { b.wait -= dt; b.rig.play('Idle'); b.rig.group.position.copy(b.pos); continue; }
@@ -565,17 +569,39 @@ export class Game {
       b.rig.group.position.copy(b.pos); b.rig.group.rotation.y = b.rot;
     }
   }
+  // ---- çevrimiçi: diğer telefonlardaki oyuncular
+  bindNet() {
+    const n = this.net;
+    n.on('state', (l) => { for (const [id, x, z, r, a, hp] of l) { if (id === n.me) continue; const b = this.bots.find(q => q.id === id); if (b) { b.tgt = { x, z, r, a }; b.hp = hp; } } });
+    n.on('fin', (ev) => { if (ev.id === n.me) { this.myPlace = ev.place; return; } const b = this.bots.find(q => q.id === ev.id); if (b && !b.finished && !this.over) this.botFinish(b); });
+    n.on('bye', (id, p) => { const b = this.bots.find(q => q.id === id); if (b) { b.finished = true; b.left = true; b.rig.group.visible = false; this.bots = this.bots.filter(q => q !== b); } this.cb.toast?.(`${p?.name || 'Bir oyuncu'} oyundan ayrıldı`); });
+    n.on('closed', (why) => this.cb.toast?.(why + '. Tek başına devam ediyorsun.'));
+    this._netT = 0;
+  }
+  netSend(dt) {
+    if (!this.net) return; this._netT -= dt; if (this._netT > 0) return; this._netT = 0.1; const p = this.pl;
+    const sp = this._lp ? Math.hypot(p.pos.x - this._lp.x, p.pos.z - this._lp.z) / 0.1 : 0; this._lp = { x: p.pos.x, z: p.pos.z };
+    this.net.sendPos({ x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), r: +p.rot.toFixed(2), a: !p.alive ? 3 : sp > 5 ? 2 : sp > 0.6 ? 1 : 0, hp: Math.round(p.hp) });
+  }
+  updateRemote(b, dt) {
+    const t = b.tgt; if (!t) { b.rig.play('Idle'); b.rig.group.position.copy(b.pos); return; }
+    const k = Math.min(1, dt * 10); b.pos.x += (t.x - b.pos.x) * k; b.pos.z += (t.z - b.pos.z) * k; b.rot = lerpAng(b.rot, t.r, k);
+    b.pos.y = this.world.field ? Math.max(0, this.world.field.height(b.pos.x, b.pos.z)) : 0;
+    b.rig.group.visible = t.a !== 3;
+    if (!b.rig.busy()) b.rig.play(t.a === 2 ? 'Running_A' : t.a === 1 ? 'Walking_A' : 'Idle', 0.2);
+    b.rig.group.position.copy(b.pos); b.rig.group.rotation.y = b.rot;
+  }
   killMobSilent(mb) { this.kills; Audio.play('die', 0.4); setTimeout(() => this.fx.push({ mesh: mb.mesh, t: 0, life: 1, kind: 'fade' }), 400); mb.rig?.once('Death_A', 1); if (mb.beast && !mb.beast.once('die', 1, true)) mb.beast.topple = true; for (let i = 0; i < 2; i++) this.dropItem('coin', mb.pos.x, mb.pos.z, 3); }
   botFinish(b) {
     b.finished = true; this.finishOrder.push(b); b.rig.once('Cheer', 1); b.rig.group.visible = false;
     this.cb.toast?.(`${b.name} çıkışa ulaştı!`); Audio.play('door', 0.6);
-    if (this.cfg.mode === 'team') { this.finish(b.team === 'A'); return; }
+    if (this.cfg.mode === 'team') { this.finish(b.team === this.myTeam); return; }
     if (this.finishOrder.length >= this.bots.length) setTimeout(() => !this.over && this.finish(false), 1500);
   }
   raceStandings() {
     if (!this.exitDist) return [];
     const dOf = (pos) => { const [gx, gy] = this.cellOf(pos); if (!this.m.inside(gx, gy)) return 9999; return this.exitDist[this.m.idx(gx, gy)]; };
-    const list = [{ name: 'Sen', me: true, d: this.pl.alive ? dOf(this.pl.pos) : 9999, team: 'A' }];
+    const list = [{ name: 'Sen', me: true, d: this.over ? -1 - this.finishOrder.findIndex(x => x.me) * 0.01 : this.pl.alive ? dOf(this.pl.pos) : 9999, team: this.myTeam }];
     for (const b of this.bots) list.push({ name: b.name, d: b.finished ? -1 - this.finishOrder.indexOf(b) * 0.01 : (b.alive ? dOf(b.pos) : 9000), team: b.team, done: b.finished });
     list.sort((a, b) => a.d - b.d); return list;
   }
@@ -673,7 +699,7 @@ export class Game {
   }
   win(g) {
     this.over = 'winning'; const p = this.pl; p.rig.once('Cheer', 1, 0.1, 'Cheer'); Audio.play('door'); Audio.play('win');
-    if (this.cfg.mode !== 'adventure') { this.finishOrder.push({ me: true, name: 'Sen' }); }
+    if (this.cfg.mode !== 'adventure') { this.finishOrder.push({ me: true, name: 'Sen' }); this.net?.finished(this.time); }
     setTimeout(() => this.finish(true), 1600);
   }
   finish(won) {

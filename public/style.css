@@ -157,3 +157,6 @@ h2{font-weight:900;color:var(--amber);font-size:min(6vh,30px);text-shadow:0 3px 
   .panel{padding:8px 12px}
   .scroll{max-height:76vh}
 }
+.inp{display:block;margin-top:4px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:2px solid rgba(255,230,190,.35);background:rgba(0,0,0,.45);color:#fff;font:700 min(3.6vh,16px) Rubik,sans-serif;outline:none}
+.inp:focus{border-color:var(--amber)}
+.row .inp{display:inline-block;margin-top:0}

@@ -70,3 +70,8 @@ Hata olursa kayıt `derleme-hatasi` dalında. Depo açık (kullanıcı açtı, 3
 - `outdoor.js`: temalar (orman, karanlık orman, harabe, bataklık, kanyon, çöl, mezarlık, volkanik). `themesFor(kademe, bölüm)`: giriş kademeye göre, çıkış bölüme göre farklı. Süsler InstancedMesh; ağaç/sütun/kaya için daire çarpışma (`world.colliders`). Mağara ağzına kaya kemer. Doğru çıkıştaki varış yeri: sancak ve ateş (`buildGoal`); oraya varınca bölüm biter (`game.updateGoal`), botlar da oraya koşar.
 - `game.updateOutdoor`: bulunulan alanın göğü, sisi, güneşi; uzaktaki alan grubu gizlenir; kamera görüş mesafesi mağarada 85 m.
 - `kroki.js`: yazı yok; yırtık ve yanık kenarlı parşömen, mürekkep oklar, pusula gülü. `drawMini`: labirentin tamamı; oyuncu mavi ok, yaratıklar kırmızı, insan düşmanlar turuncu, bölüm bekçisi mor, rakipler yeşil/sarı nokta.
+
+## v0.8.0 — telefonlar arası çevrimiçi rekabet ve takım (1 Ocak 2027)
+- `js/net.js` (PeerJS): ev sahibi oda kurar (5 harfli kod, eş kimliği `dehliz-v1-KOD`), en çok 4 kişi. Misafirler ev sahibine bağlanır; ev sahibi konumları 10 Hz dağıtır, bitişleri sıralar. Genel PeerJS sunucusu + Google STUN + Open Relay TURN. Deneme için `window.__peerOpts` ile başka sunucu (bu makinede 0.peerjs.com kapalı; yerel `peer` sunucusuyla iki sayfa denendi).
+- `main.js`: ana menüde 🌐 Çevrimiçi → ad, Oda kur / kodla Katıl → oda ekranı (ev sahibi: Rekabet/Takım, Kolay/Orta/Zor, Başlat). Herkes aynı tohumla aynı labirente girer; kroki sayacı bitince hep birlikte başlar. Menüye dönünce odadan çıkılır.
+- `game.js`: uzak oyuncular `bots` dizisinde `remote: true` (yapay zekâ yok, gelen konuma yumuşak geçiş). Kendi bitişin `net.finished`; uzak bitiş `botFinish`. Takımda ilk çıkan takım kazanır (`myTeam`). Her telefonun yaratıkları kendine ait.

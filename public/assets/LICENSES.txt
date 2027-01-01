@@ -26,3 +26,6 @@ Kalkan (assets/props/kite_shield.glb): "Kite Shield", Poly Haven, CC0 1.0 — ht
 Ahşap, ağaç kabuğu ve metal dokuları (tex/wood_*, bark_*, metal_*, rust_col): Poly Haven, CC0 1.0 — dark_wood, bark_brown_02,
 metal_plate, rusty_metal_02 (polyhaven.com; GitHub kopyaları zuujis-cc0/polyhaven-textures-wood ve -metal). 512 piksele küçültüldü.
 Balta, arbalet, asa, değnek, örümcek, balçık, hayalet ve kum solucanı bu dokularla js/realgear.js içinde kod ile kuruldu.
+
+Çevrimiçi oda: PeerJS 1.5.5 (lib/peerjs.min.js, MIT, lib/PEERJS-LICENSE.txt). Bağlantı kurmak için PeerJS'in ücretsiz genel sunucusu
+(0.peerjs.com) ve Open Relay Project'in ücretsiz TURN sunucusu (openrelay.metered.ca) kullanılır; oyun verisi telefonlar arasında gider.

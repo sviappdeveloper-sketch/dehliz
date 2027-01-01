@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { loadAll, Rig, A, blob, prop } from './assets.js';
 import { buildRealWeapons } from './realgear.js';
+import { Net } from './net.js';
 import { loadCaveTextures, makeMenuField, caveMaterial, buildHeightMesh, makeDust } from './cave.js';
 import { makeTorches, makeFlames } from './world.js';
 import { HEROES, WEAPONS, ITEMS, TIERS, levelParams, VERSION, RIVALS, CELL } from './data.js';
@@ -80,6 +81,7 @@ function loadingScreen() {
 
 // ------------------------------------------------------------------ ana menü
 function menu() {
+  leaveNet();
   state = 'menu'; hud.classList.add('hidden'); view = 'menu'; Audio.music('menu');
   const s = screen(`
     <div class="topbar"><span class="pill">${coin} ${S.gold}</span><span class="pill">⭐ ${Save.totalStars()} / 300</span></div>
@@ -87,7 +89,7 @@ function menu() {
     <div class="mstrip">
       <button class="btn mplay" id="bAdv">Macera · Bölüm ${Math.min(100, S.unlocked)}</button>
       <div class="mrow">
-        <button class="btn sec" id="bRace">Rekabet</button><button class="btn sec" id="bTeam">Takım</button>
+        <button class="btn sec" id="bRace">Rekabet</button><button class="btn sec" id="bTeam">Takım</button><button class="btn" id="bOnline">🌐 Çevrimiçi</button>
         <button class="btn sec" id="bHero">Kahramanlar</button><button class="btn sec" id="bArm">Cephanelik</button><button class="btn sec" id="bSet">Ayarlar</button>
       </div>
     </div>
@@ -97,6 +99,7 @@ function menu() {
   click($('#bAdv'), () => levelSelect());
   click($('#bRace'), () => versusSetup('race'));
   click($('#bTeam'), () => versusSetup('team'));
+  click($('#bOnline'), () => onlineMenu());
   click($('#bHero'), () => heroes());
   click($('#bArm'), () => armory());
   click($('#bSet'), () => settings());
@@ -167,7 +170,7 @@ function versusSetup(mode) {
     <div class="panel col" style="width:min(640px,88vw);margin-top:6vh">
       <div class="sub" style="margin:0">${mode === 'race' ? 'Aynı labirent, aynı kroki. 3 rakip seninle birlikte giriyor. İlk çıkan kazanır!' : 'Sen ve takım arkadaşın, rakip ikiliye karşı. Takımdan biri çıkışa ulaşınca takım kazanır.'}</div>
       <div class="row"><button class="btn sec" data-d="0">Kolay</button><button class="btn" data-d="1">Orta</button><button class="btn red" data-d="2">Zor</button></div>
-      <div class="sub" style="margin:0;font-size:min(3vh,13px)">Şimdilik bilgisayar rakiplere karşı. Telefonlar arası çevrimiçi oyun sonraki sürümde geliyor.</div>
+      <div class="sub" style="margin:0;font-size:min(3vh,13px)">Bilgisayar rakiplere karşı. Arkadaşlarınla oynamak için ana menüde 🌐 Çevrimiçi'ye dokun.</div>
     </div>`);
   click($('#back'), menu);
   s.querySelectorAll('[data-d]').forEach(el => click(el, () => {
@@ -179,6 +182,58 @@ function versusSetup(mode) {
     else rivals = [{ ...pool[0], team: 'A', skill }, { ...pool[1], team: 'B', skill }, { ...pool[2], team: 'B', skill }];
     prep({ mode, n, rivals, seed: (Date.now() & 0xffffff), botSkill: d });
   }));
+}
+
+// ------------------------------------------------------------------ çevrimiçi oda (2-4 telefon)
+let net = null;
+function leaveNet() { if (net) { net.close(); net = null; } }
+function onlineMenu(msg) {
+  view = 'menu'; leaveNet();
+  const nm = S.name || (HMAP[S.hero]?.name || 'Oyuncu').split(' ').pop();
+  const s = screen(`<div class="topbar"><button class="btn sec small" id="back">◀ Geri</button><h2 style="margin:0">🌐 Çevrimiçi</h2><span></span></div>
+    <div class="panel col" style="width:min(560px,88vw);margin-top:5vh">
+      <div class="sub" style="margin:0">Arkadaşlarınla aynı labirentte yarış. Biri oda kurar, diğerleri oda kodunu girip katılır. En çok 4 kişi.</div>
+      <label class="sub" style="margin:0">Adın <input id="nm" maxlength="14" value="${nm.replace(/"/g, '')}" class="inp"></label>
+      <button class="btn" id="mk">Oda kur</button>
+      <div class="row"><input id="code" maxlength="5" placeholder="ODA KODU" class="inp" style="text-transform:uppercase;letter-spacing:.2em;width:9em"><button class="btn sec" id="jn">Katıl</button></div>
+      <div class="sub" id="st" style="margin:0;color:#ffb3a8">${msg || ''}</div>
+    </div>`);
+  const name = () => { const v = ($('#nm').value || '').trim().slice(0, 14) || nm; S.name = v; Save.save(); return v; };
+  const busy = (t) => { $('#st').textContent = t; s.querySelectorAll('button').forEach(b => b.disabled = true); };
+  click($('#back'), menu);
+  click($('#mk'), async () => { busy('Oda kuruluyor…'); net = new Net(); bindLobby(net); try { await net.create(name(), S.hero); lobby(); } catch (e) { onlineMenu('Oda kurulamadı: ' + (e.message || e.type || 'bağlantı hatası') + '. İnternetini kontrol et.'); } });
+  click($('#jn'), async () => { const c = ($('#code').value || '').trim().toUpperCase(); if (c.length !== 5) { $('#st').textContent = 'Oda kodu 5 harf'; return; } busy('Odaya bağlanılıyor…'); net = new Net(); bindLobby(net); try { await net.join(c, name(), S.hero); lobby(); } catch (e) { onlineMenu(e.message || 'Bağlanılamadı'); } });
+}
+let lobbyMode = 'race', lobbyDiff = 1;
+function bindLobby(n) {
+  n.on('lobby', () => { if (view === 'lobby') lobby(); });
+  n.on('start', (cfg) => startOnline(cfg));
+  n.on('closed', (why) => { if (state !== 'play') onlineMenu(why); });
+  n.on('error', (e) => { if (state !== 'play' && view === 'lobby') onlineMenu('Bağlantı hatası: ' + (e.type || e.message)); });
+}
+function lobby() {
+  if (!net) return; view = 'lobby';
+  const host = net.host, P = net.players;
+  const s = screen(`<div class="topbar"><button class="btn sec small" id="back">◀ Ayrıl</button><h2 style="margin:0">Oda <span style="letter-spacing:.2em;color:var(--gold)">${net.code}</span></h2><span></span></div>
+    <div class="panel col" style="width:min(600px,90vw);margin-top:4vh">
+      <div class="sub" style="margin:0">${host ? 'Arkadaşların ana menüden 🌐 Çevrimiçi → oda kodu <b>' + net.code + '</b> ile katılsın.' : 'Ev sahibinin oyunu başlatması bekleniyor…'}</div>
+      <div class="col" style="gap:6px">${P.map(p => `<div class="pill" style="justify-content:space-between;display:flex">${p.id === net.me ? '⭐ ' : ''}${p.name} <span>${lobbyMode === 'team' ? (p.team === 'A' ? '🟢 Yeşil' : '🟡 Sarı') : ''}${p.id === 'host' ? ' · ev sahibi' : ''}</span></div>`).join('')}</div>
+      ${host ? `<div class="row"><button class="btn ${lobbyMode === 'race' ? '' : 'sec'} small" id="mR">🏁 Rekabet</button><button class="btn ${lobbyMode === 'team' ? '' : 'sec'} small" id="mT">🤝 Takım</button></div>
+      <div class="row"><button class="btn ${lobbyDiff === 0 ? '' : 'sec'} small" data-d="0">Kolay</button><button class="btn ${lobbyDiff === 1 ? '' : 'sec'} small" data-d="1">Orta</button><button class="btn ${lobbyDiff === 2 ? '' : 'sec'} small" data-d="2">Zor</button></div>
+      <button class="btn" id="go" ${P.length < 2 ? 'disabled' : ''}>${P.length < 2 ? 'En az 2 kişi gerekiyor' : 'Başlat ▶'}</button>` : ''}
+    </div>`);
+  click($('#back'), () => onlineMenu());
+  if (host) {
+    click($('#mR'), () => { lobbyMode = 'race'; net.setTeams('race'); });
+    click($('#mT'), () => { lobbyMode = 'team'; net.setTeams('team'); });
+    s.querySelectorAll('[data-d]').forEach(el => click(el, () => { lobbyDiff = +el.dataset.d; lobby(); }));
+    click($('#go'), () => { if (net.players.length < 2) return; const n = [8, 30, 60][lobbyDiff] + Math.floor(Math.random() * 10); net.start({ mode: lobbyMode, n, seed: Date.now() & 0xffffff }); });
+  }
+}
+function startOnline(c) {
+  const me = net.me, mine = c.players.find(p => p.id === me) || {};
+  const rivals = c.players.filter(p => p.id !== me).map(p => ({ name: p.name, hero: HMAP[p.hero] ? p.hero : 'knight', team: p.team, remote: true, id: p.id }));
+  start({ mode: c.mode, n: c.n, seed: c.seed, rivals, net, myTeam: mine.team || 'A', online: true, hero: S.hero, loadout: S.loadout.filter(w => S.weapons.includes(w)).slice(0, 3), kits: 1, foods: 1 });
 }
 
 // ------------------------------------------------------------------ kahramanlar
@@ -240,7 +295,8 @@ function start(cfg) {
   let left = P.memorize; Audio.music(null);
   const iv = setInterval(() => { left--; const el = $('#cd'); if (!el) return clearInterval(iv); el.textContent = Math.max(0, left); if (left <= 3 && left > 0) Audio.play('countdown'); if (left <= 0) { clearInterval(iv); go(); } }, 1000);
   const go = () => { clearInterval(iv); Audio.play('go'); play(L, cfg); };
-  click($('#go'), go); click($('#back'), () => { clearInterval(iv); menu(); });
+  if (cfg.online) { $('#go').remove(); $('.kside .sub').insertAdjacentHTML('afterend', '<div class="sub" style="margin:0">Herkes aynı anda başlayacak.</div>'); }
+  $('#go') && click($('#go'), go); click($('#back'), () => { clearInterval(iv); if (cfg.online) leaveNet(); menu(); });
 }
 
 // ------------------------------------------------------------------ oyun
@@ -394,7 +450,7 @@ function endScreen(r, L, cfg) {
   } else if (cfg.mode === 'race') {
     S.races++; if (r.won && r.place === 1) S.raceWins++;
     reward = r.won ? [0, 150, 80, 40, 20][r.place] || 10 : 5; reward += Math.floor(r.gold * 0.5);
-    title = r.won ? (r.place === 1 ? '🥇 Birinci oldun!' : `🏁 ${r.place}. oldun`) : '💀 Yarışı tamamlayamadın';
+    title = r.won ? (r.place === 1 ? '🥇 Birinci oldun!' : `🏁 ${r.place}. oldun`) : cfg.online ? '🏁 Rakibin çıkışa senden önce ulaştı' : '💀 Yarışı tamamlayamadın';
   } else { reward = r.won ? 140 : 15; reward += Math.floor(r.gold * 0.5); title = r.won ? '🏆 Takımın kazandı!' : '😓 Rakip takım önce çıktı'; }
   S.gold += reward; Save.save();
   const t = Math.round(r.time), mm = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
@@ -404,11 +460,11 @@ function endScreen(r, L, cfg) {
     ${cfg.mode === 'adventure' && r.won ? `<div class="sub">⭐ ${r.stars}/3 · Hızlı bitir (${Math.round(r.par)} sn altı) ve canının yarısını koru</div>` : ''}
     <div class="row" style="margin-top:14px">
       ${cfg.mode === 'adventure' && r.won && P.n < 100 ? '<button class="btn" id="next">Sonraki bölüm ▶</button>' : ''}
-      <button class="btn ${r.won ? 'sec' : ''}" id="again">${r.won ? 'Tekrar oyna' : 'Tekrar dene'}</button>
+      ${cfg.online ? '' : `<button class="btn ${r.won ? 'sec' : ''}" id="again">${r.won ? 'Tekrar oyna' : 'Tekrar dene'}</button>`}
       <button class="btn sec" id="menu">Menü</button></div>`);
   $('#next') && click($('#next'), () => { endGame(); prep({ mode: 'adventure', n: P.n + 1 }); });
-  click($('#again'), () => { endGame(); prep(cfg); });
-  click($('#menu'), () => { endGame(); menu(); });
+  $('#again') && click($('#again'), () => { endGame(); prep(cfg); });
+  click($('#menu'), () => { endGame(); if (cfg.online) leaveNet(); menu(); });
 }
 
 // ------------------------------------------------------------------ döngü
